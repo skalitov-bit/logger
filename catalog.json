@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "commit": "9df629ee658ddf61b6546eba1f352abcd3fb4aac",
+  "components": [
+    {
+      "id": "sergei_45e_logger",
+      "kind": "app",
+      "title": "Logger",
+      "author": "skalitov-bit",
+      "description": "MGU ID7 logger: GPU gauges, live charts, CSV and QR log transfer. Independent MHD control checks. Experimental: DME PRGID 00005D55468205 / CALID 00006252468201 only. Vehicle validation pending.",
+      "version": "0.12.0",
+      "highest": "0.12.0",
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true,
+      "requires": {
+        "45e-logger-share": "0.6.1",
+        "idrive7-renderd": "2.1.18",
+        "mgu-inputgate": "1.1.0"
+      },
+      "icon": "sergei_45e_logger.png",
+      "iconSha256": "bafab2f18e69025773eb49aaa777e1c6972301ac7b0cf5e518fe794239e1b81d",
+      "artifact": {
+        "name": "sergei_45e_logger@0.12.0.tgz",
+        "url": "https://github.com/skalitov-bit/logger/releases/download/v0.12.0/sergei_45e_logger%400.12.0.tgz",
+        "size": 614956,
+        "sha256": "575d03657c556406f7ba85553b3a1cc8168e9f421ddc9563922221e7c503ce15"
+      },
+      "texts": {
+        "ru": {
+          "title": "Logger",
+          "description": "Логгер MGU ID7: GPU-плитки и Live chart, CSV и QR, независимая проверка функций MHD. Только DME PRGID 00005D55468205 / CALID 00006252468201. Версия 0.12.0 ещё не испытана на автомобиле."
+        }
+      }
+    },
+    {
+      "id": "45e-logger-share",
+      "kind": "tool",
+      "title": "Logger Log Transfer",
+      "description": "Temporary local Wi-Fi access for downloading saved Logger files by QR code.",
+      "version": "0.6.1",
+      "uninstallable": true,
+      "mguHmi": [
+        "ID7"
+      ],
+      "requires": {
+        "mgu-deploy": "0.7.11"
+      },
+      "author": "skalitov-bit",
+      "highest": "0.6.1",
+      "artifact": {
+        "name": "45e-logger-share@0.6.1.tgz",
+        "url": "https://github.com/skalitov-bit/logger/releases/download/v0.12.0/45e-logger-share%400.6.1.tgz",
+        "size": 3462,
+        "sha256": "a7d4df49064a6d96cafd589832e74bfc74afb6a7f5f6653090e07197328ee9b3"
+      }
+    }
+  ]
+}
