@@ -14,6 +14,7 @@ const {drawLiveChart}=require('./live-chart');
 const {LogShare}=require('./log-share');
 const {drawShare}=require('./share-view');
 const P=require('./presentation');
+const Profiles=require('./dme-profiles');
 const {menuBanner,menuBackdrop}=require('./visual-theme');
 const {installGpuInterface,W:GPU_WIDTH}=require('./gpu-interface');
 mgu.run({async start(ctx){
@@ -159,7 +160,7 @@ mgu.run({async start(ctx){
  async function renderConnection(){
   const s=P.connection(ctl);
   const ext=ctl.transport&&ctl.transport.extendedStatus;
-  const detail=ctl.running?ctl.rate().toFixed(1)+' Hz measured / '+(ctl.extensionWarning?'extra DIDs disabled after probe error':(ext?Object.keys(ext).filter(k=>ext[k]==='supported').length:0)+' of 5 extra DIDs')+' / hybrid RAW':s.detail;
+  const detail=ctl.running?Profiles.summary(ctl.identity)+' / '+ctl.rate().toFixed(1)+' cycles/s / '+(ext?Object.keys(ext).filter(k=>ext[k]==='supported').length:0)+' diagnostic DIDs available':s.detail;
   await Promise.all([text('CONNECTION_STATUS',s.text),text('CONNECTION_DETAIL',detail),text('CONNECTION_RATE',ctl.minimumCycleMs===25?'Polling: fast (25 ms minimum)':'Polling: normal (100 ms minimum)'),text('CONNECTION_START',/^Error/.test(ctl.state)?'Reconnect':'Connect'),
    enabled('CONNECTION_START',!ctl.running&&!ctl.connecting),enabled('CONNECTION_STOP',ctl.running||!!ctl.connecting)]);
  }

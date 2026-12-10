@@ -1,8 +1,8 @@
 {
   "id": "sergei_45e_logger",
   "title": "Logger",
-  "description": "Full GPU interface, smooth live charts, 65 selectable channels and adaptive batched logging.",
-  "version": "0.12.1",
+  "description": "MGU ID7 logger with automatic DME software/profile detection, GPU gauges, live charts, CSV and QR. Exact MHD profile or DME8FF_R diagnostic fallback; experimental.",
+  "version": "0.13.0",
   "vendor": "Sergei",
   "loggingId": "O45L",
   "iconGlyph": "gauge",
@@ -680,7 +680,7 @@
           "Disconnected"
         ],
         [
-          "text",
+          "text3",
           "CONNECTION_DETAIL",
           ""
         ],
@@ -768,9 +768,9 @@
     "prgid": "00005D55468205",
     "calid": "00006252468201",
     "transport": "InternalTasu",
-    "mode": "22f300f302",
+    "mode": "auto: exact MHD / diagnostic DIDs / passive MGU",
     "minimumCycleMs": 25,
-    "validation": "47 base channels vehicle verified. 18 new channels definition/test-fixture verified only; 10 hybrid channels RAW, no confirmed scaling. New sampling speed not measured on vehicle.",
+    "validation": "Automatic profile selection tested with synthetic ECU responses. One exact 47-channel MHD profile previously vehicle verified; 19 DME8FF_R DIDs catalog-defined, vehicle validation pending. Hybrid fields remain RAW.",
     "displayPageSize": 8,
     "displayRefreshHz": 4,
     "staleAfterMs": 2000,
@@ -780,7 +780,7 @@
     "historyWindowMs": 300000,
     "historySource": "DME receipt times; supplementary channels retain individual receipt times, no synthetic samples",
     "liveChart": "Mirrors the current gauge tile page: same 8 channels, order and page retained on mode switch; shared receipt-time axis; per-source-unit ranges, RPM right axis; 30/60/180/300 seconds; gaps preserved; no synthetic points.",
-    "compatibility": "Test mode: DME version mismatch does not block connection; fixed decoding profile, unverified status and raw SVK retained in reports."
+    "compatibility": "Automatic SVK software profile selection; DME8FF_R diagnostic DID fallback; unknown DME uses passive MGU signals only."
   },
   "theme": "ember"
 }

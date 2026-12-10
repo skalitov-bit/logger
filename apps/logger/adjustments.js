@@ -1,7 +1,5 @@
 'use strict';
-// Current-ROM protocol observed in MHD 5.44 on the owner's phone.
-// RAM addresses are profile-specific. Test builds allow a different ROM;
-// verifyMhd still checks the marker, but does not validate these addresses for it.
+// RAM addresses and controls are only available through an exact software profile.
 const READS={map:'2324b00060fd0001',mapLimit:'2324b00060fb0001',flap:'2324b00060e50001',cooling:'2324b00060f30001'};
 const FLAPS=['OEM','Force Open','Force Closed'];
 function command(feature,value){
@@ -19,10 +17,12 @@ function refusal(e){
     return null;
 }
 async function readState(d){
-    if(!d.mhdVerified)await d.verifyMhd();
     const state={map:null,mapLimit:null,flap:null,cooling:null,features:{}};
+    if(d.selected&&!d.selected.controls){FEATURES.forEach(k=>{state.features[k]=capability('unsupported','No MHD controls profile for this DME');});return state;}
+    if(!d.mhdVerified)await d.verifyMhd();
+    const reads=d.selected?d.selected.controls.reads:READS;
     async function read(key){
-        const r=await d.request(Buffer.from(READS[key],'hex'));
+        const r=await d.request(Buffer.from(reads[key],'hex'));
         if(r.uds.length!==2||r.uds[0]!==0x63)throw new Error('Invalid MHD state reply');
         return r.uds[1];
     }

@@ -4,6 +4,7 @@ const {profile,decodeCycle}=require('./decoder');
 const {profile:catalog}=require('./channels');
 const {definitions}=require('./extended-channels');
 const {monotonicMs}=require('./mhd-transport');
+const Profiles=require('./dme-profiles');
 const quote=v=>'"'+String(v===null||v===undefined?'':v).replace(/"/g,'""')+'"';
 class SessionRecorder {
     constructor(dir,options){this.dir=dir;this.options=options||{};this.active=false;this.rows=0;}
@@ -17,7 +18,9 @@ class SessionRecorder {
         this.limit=Math.min(this.options.sessionLimit||50*1024*1024,totalLimit-total);
         this.base=path.join(this.dir,new Date().toISOString().replace(/[:.]/g,'-')+'-'+process.pid);
         this.csv=this.base+'.csv';this.raw=this.base+'.raw.jsonl';this.meta=this.base+'.json';
-        this.metadata={schema:4,identity:Object.assign({},identity),profile,channels:catalog.channels,channelCount:catalog.channels.length,transport:'MGU InternalTasu + passive SOME/IP',mode:'22f300f302 + discovered DIDs',
+        const selected=identity.profileId?Profiles.byId(identity.profileId):Profiles.MHD;
+        this.loggingProfile=selected.logging;
+        this.metadata={schema:5,identity:JSON.parse(JSON.stringify(identity)),profile:JSON.parse(JSON.stringify(selected.logging||selected)),profileId:selected.id,channels:catalog.channels,channelCount:catalog.channels.length,transport:'MGU InternalTasu + passive SOME/IP',mode:selected.mode,
           startedUtc:new Date().toISOString(),timestampMeaning:'MGU receipt time; not ECU sample time',complete:false};
         this.metadata.source=this.options.source||{type:'live',transport:'MGU InternalTasu'};
         fs.writeFileSync(this.meta,JSON.stringify(this.metadata,null,2),{flag:'wx'});
@@ -32,17 +35,18 @@ class SessionRecorder {
     }
     add(cycle,decoded){
         if(!this.active)throw new Error('Recorder stopped');
-        const values=decoded||decodeCycle(cycle.f300.uds,cycle.f302.uds).concat(cycle.extraValues||[]);
+        const values=decoded||(cycle.decoded||decodeCycle(cycle.f300.uds,cycle.f302.uds,this.loggingProfile)).concat(cycle.extraValues||[]);
         const extra=cycle.extraValues||[];
         const t=monotonicMs();
-        const row=[new Date().toISOString(),(t-this.t0).toFixed(3),cycle.f302.receivedMs.toFixed(3),
-          cycle.f300.requestMs.toFixed(3)].concat(catalog.channels.map((c,i)=>values[i]&&Number.isFinite(values[i].value)?values[i].value:null)).concat(definitions.reduce((a,c,i)=>{const v=extra[i];return a.concat(v?[v.receivedMs,v.ageMs,v.status]:[null,null,'unavailable']);},[]));
+        const receivedMs=cycle.receivedMs===undefined?cycle.f302.receivedMs:cycle.receivedMs,requestMs=cycle.requestMs===undefined?cycle.f300.requestMs:cycle.requestMs;
+        const row=[new Date().toISOString(),(t-this.t0).toFixed(3),receivedMs.toFixed(3),
+          requestMs.toFixed(3)].concat(catalog.channels.map((c,i)=>values[i]&&Number.isFinite(values[i].value)?values[i].value:null)).concat(definitions.reduce((a,c,i)=>{const v=extra[i];return a.concat(v?[v.receivedMs,v.ageMs,v.status]:[null,null,'unavailable']);},[]));
         extra.forEach(v=>{const s=this.counts[v.index]||(this.counts[v.index]={uniqueSamples:0,validRows:0,firstMs:null,lastMs:null});if(v.status==='valid'){s.validRows++;if(s.lastMs!==v.receivedMs){s.uniqueSamples++;if(s.firstMs===null)s.firstMs=v.receivedMs;s.lastMs=v.receivedMs;}}});
         this.samplingModes[cycle.minimumCycleMs||100]=true;
         if(cycle.extendedStatus)this.metadata.extendedSupport=cycle.extendedStatus;
         if(cycle.extensionWarning)this.metadata.extensionWarning=cycle.extensionWarning;
-        const raw=JSON.stringify({row:this.rows,combined:!!cycle.combined,f300Ms:cycle.f300.receivedMs,
-          f302Ms:cycle.f302.receivedMs,f300:cycle.f300.uds.toString('hex'),f302:cycle.f302.uds.toString('hex'),combinedUds:cycle.combinedUds,extra,minimumCycleMs:cycle.minimumCycleMs})+'\n';
+        const raw=JSON.stringify({row:this.rows,mode:cycle.mode||'mhd',receivedMs,combined:!!cycle.combined,f300Ms:cycle.f300&&cycle.f300.receivedMs,
+          f302Ms:cycle.f302&&cycle.f302.receivedMs,f300:cycle.f300&&cycle.f300.uds.toString('hex'),f302:cycle.f302&&cycle.f302.uds.toString('hex'),combinedUds:cycle.combinedUds,diagnosticReplies:cycle.diagnosticReplies,channelReceipts:values.slice(0,47).map(v=>Number.isFinite(v.receivedMs)?v.receivedMs:null),extra,minimumCycleMs:cycle.minimumCycleMs})+'\n';
         const csv=row.concat([this.metadata.identity.vin||'']).map(quote).join(',')+'\n';
         if(this.bytes+Buffer.byteLength(this.csvBuffer+this.rawBuffer+csv+raw)>this.limit)throw new Error('Log size limit reached');
         this.csvBuffer+=csv;this.rawBuffer+=raw;this.rows++;this.last=values;

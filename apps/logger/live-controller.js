@@ -18,7 +18,7 @@ class LiveController {
         if(this.connecting)return this.connecting;
         if(this.running)return this.identity;
         const token=++this.epoch;
-        this.extensionWarning=null;
+        this.extensionWarning=null;this.identity=null;
         const task=(async()=>{
             if(this.transport)await this.transport.close();
             if(token!==this.epoch)throw new Error('Cancelled');
@@ -41,6 +41,7 @@ class LiveController {
                 if(token!==this.epoch)throw new Error('Cancelled');
                 if(this.options.extendedSource)await this.options.extendedSource.start();
                 if(token!==this.epoch)throw new Error('Cancelled');
+                identity.channelSupport=Object.assign({},d.extendedStatus||{});
                 this.identity=identity;this.running=true;this.state='Live';this.count=0;this.started=this.now();
                 this.latest=null;this.lastReceived=null;this.recordError='';this.history.clear();this.timings=[];
                 this.loop=this.poll(d,token);return identity;
@@ -60,13 +61,14 @@ class LiveController {
                 }
                 const start=this.now();const cycle=await d.readCycle();
                 if(!this.running||token!==this.epoch)break;
-                this.latest=decodeCycle(cycle.f300.uds,cycle.f302.uds);
+                this.latest=cycle.decoded||decodeCycle(cycle.f300.uds,cycle.f302.uds,d.selected&&d.selected.logging);
                 this.lastReceived=this.now();this.count++;
-                cycle.extraValues=this.options.extendedSource?this.options.extendedSource.snapshot(cycle.f302.receivedMs,cycle.extra):[];
+                const receivedMs=cycle.receivedMs===undefined?cycle.f302.receivedMs:cycle.receivedMs;
+                cycle.extraValues=this.options.extendedSource?this.options.extendedSource.snapshot(receivedMs,cycle.extra):[];
                 this.latest=this.latest.concat(cycle.extraValues);
                 cycle.minimumCycleMs=this.minimumCycleMs;
                 cycle.extensionWarning=this.extensionWarning||null;
-                this.timings.push({at:this.lastReceived,requestMs:cycle.f300.requestMs});
+                this.timings.push({at:this.lastReceived,requestMs:cycle.requestMs===undefined?cycle.f300.requestMs:cycle.requestMs});
                 while(this.timings.length>1&&this.timings[0].at<this.lastReceived-10000)this.timings.shift();
                 this.history.add(this.latest,this.lastReceived);
                 if(this.rec.active){
@@ -117,7 +119,8 @@ class LiveController {
     status(){
         if(!this.running)return this.state;
         const state=this.fresh()?'LIVE '+this.rate().toFixed(1)+' Hz':this.latest?'STALE - waiting for DME':'Waiting for first sample';
-        return state+(this.identity&&this.identity.profileMatched===false?' | UNVERIFIED DME':'')+(this.rec.active?' | REC '+this.rec.rows:' | recording off')+(this.recordError?' | '+this.recordError:'');
+        const mode=this.identity&&this.identity.profileMode;
+        return state+(mode==='passive'?' | MGU SIGNALS ONLY':mode==='did'?' | DIAGNOSTIC PROFILE':'')+(this.rec.active?' | REC '+this.rec.rows:' | recording off')+(this.recordError?' | '+this.recordError:'');
     }
 }
 module.exports={LiveController};

@@ -1,0 +1,205 @@
+{
+  "id": "dme8ff-r-did",
+  "title": "DME8FF_R / diagnostic DIDs",
+  "mode": "did",
+  "sgbd": "DME8FF_R",
+  "target": 18,
+  "validation": "Catalog-defined; per-DID support and length checked on connection; vehicle qualification pending",
+  "source": "https://github.com/cauliflowermossgrape/idrive7-apps/tree/main/apps/live_data/builtin",
+  "sgbdIndices": [
+    "0F2422",
+    "0F2424",
+    "0F2426",
+    "0F2427",
+    "0F2428",
+    "0F2429",
+    "0F242A",
+    "0F242C",
+    "0F242E",
+    "0F2460",
+    "0F25A0",
+    "0F25A2",
+    "0F26B4",
+    "0F26B8",
+    "0F26BC",
+    "0F26E0",
+    "0F26E4",
+    "0F26E8",
+    "0F2930"
+  ],
+  "reads": [
+    {
+      "channel": 0,
+      "did": "4201",
+      "bytes": 2,
+      "signed": false,
+      "factor": 0.0390625,
+      "offset": 0,
+      "field": "STAT_UMGEBUNGSDRUCK_WERT"
+    },
+    {
+      "channel": 1,
+      "did": "5814",
+      "bytes": 2,
+      "signed": true,
+      "factor": 0.01220703,
+      "offset": 0,
+      "field": "STAT_FAHRPEDWINKEL_NORM_WERT"
+    },
+    {
+      "channel": 2,
+      "did": "4205",
+      "bytes": 2,
+      "signed": false,
+      "factor": 0.078125,
+      "offset": 0,
+      "subtract": 0,
+      "field": "STAT_LADEDRUCK_WERT"
+    },
+    {
+      "channel": 4,
+      "did": "4536",
+      "bytes": 2,
+      "signed": true,
+      "factor": 0.125,
+      "offset": 0,
+      "field": "STAT_LADEDRUCK_REGELDIFFERENZ_BANKSPEZ_WERT"
+    },
+    {
+      "channel": 5,
+      "did": "4ab0",
+      "bytes": 2,
+      "signed": false,
+      "factor": 0.0390625,
+      "offset": 0,
+      "subtract": 0,
+      "field": "STAT_S_LADEDRUCK_WERT"
+    },
+    {
+      "channel": 6,
+      "did": "582f",
+      "bytes": 2,
+      "signed": true,
+      "factor": 0.1,
+      "offset": -273.14,
+      "field": "STAT_TEMP_ABGAS_NACH_KAT_MODELL_WERT"
+    },
+    {
+      "channel": 7,
+      "did": "5881",
+      "bytes": 1,
+      "signed": false,
+      "factor": 1,
+      "offset": 0,
+      "field": "STAT_BERECHNETER_GANG_WERT"
+    },
+    {
+      "channel": 8,
+      "did": "580f",
+      "bytes": 1,
+      "signed": false,
+      "factor": 0.75,
+      "offset": -48,
+      "field": "STAT_ANSAUGLUFTTEMPERATUR_WERT"
+    },
+    {
+      "channel": 9,
+      "did": "5889",
+      "bytes": 2,
+      "signed": false,
+      "factor": 0.000244140625,
+      "offset": 0,
+      "field": "STAT_LAMBDA_ISTWERT_GRUPPE1_WERT"
+    },
+    {
+      "channel": 10,
+      "did": "5813",
+      "bytes": 1,
+      "signed": false,
+      "factor": 0.75,
+      "offset": 0,
+      "field": "STAT_LASTWERT_RELATIV_WERT"
+    },
+    {
+      "channel": 12,
+      "did": "4abc",
+      "bytes": 2,
+      "signed": false,
+      "factor": 0.02777777777777778,
+      "offset": 0,
+      "field": "STAT_LUFTMASSE_WERT"
+    },
+    {
+      "channel": 13,
+      "did": "5658",
+      "bytes": 2,
+      "signed": false,
+      "factor": 0.02,
+      "offset": 0,
+      "field": "STAT_I_DRUCK_RAIL_ABS_FILT_NEU_WERT"
+    },
+    {
+      "channel": 15,
+      "did": "4807",
+      "bytes": 2,
+      "signed": true,
+      "factor": 0.5,
+      "offset": 0,
+      "field": "STAT_MOTORDREHZAHL_WERT"
+    },
+    {
+      "channel": 24,
+      "did": "5891",
+      "bytes": 2,
+      "signed": true,
+      "factor": 0.5,
+      "offset": 0,
+      "field": "STAT_MOMENTANFORDERUNG_KUPPLUNG_WERT"
+    },
+    {
+      "channel": 47,
+      "did": "5816",
+      "bytes": 2,
+      "signed": false,
+      "factor": 0.000244140625,
+      "offset": 0,
+      "field": "STAT_S_LAMBDA_SOLLWERT_WERT"
+    },
+    {
+      "channel": 48,
+      "did": "5837",
+      "bytes": 2,
+      "signed": false,
+      "factor": 0.005,
+      "offset": 0,
+      "field": "STAT_S_RAILDRUCKREGELUNG_WERT"
+    },
+    {
+      "channel": 49,
+      "did": "58f3",
+      "bytes": 2,
+      "signed": false,
+      "factor": 0.001,
+      "offset": 0,
+      "field": "STAT_ROH_NIEDERDRUCK_UNFILT_WERT"
+    },
+    {
+      "channel": 50,
+      "did": "4436",
+      "bytes": 2,
+      "signed": false,
+      "factor": 0.001,
+      "offset": 0,
+      "field": "STAT_I_DRUCK_OEL_IST_ABS_WERT"
+    },
+    {
+      "channel": 51,
+      "did": "4650",
+      "bytes": 1,
+      "signed": false,
+      "factor": 0.75,
+      "offset": -48,
+      "field": "STAT_TEMP_GETRIEBE_WERT"
+    }
+  ]
+}

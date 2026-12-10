@@ -1,6 +1,8 @@
 'use strict';
 const {profile, dataFromReply, setupSequence} = require('./decoder');
 const {diagnostics,decodeDiagnostic}=require('./extended-channels');
+const Profiles=require('./dme-profiles');
+const {DiagnosticProfile}=require('./diagnostic-profile');
 const IFACE = 'com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu';
 const monotonicMs = () => { const t = process.hrtime(); return t[0]*1000+t[1]/1e6; };
 class MhdTransport {
@@ -11,13 +13,8 @@ class MhdTransport {
         this.mhdVerified=false;
         this.extended=[];this.extraCache={};this.extendedStatus={};this.batchRequest=null;
         this.fallbackAt=0;this.fallbackIndex=0;
-        this.allowed=new Set(['22f190','22f101','22f300','22f302','22f300f302'].concat(
-            setupSequence(profile.rom_prgid,profile.calid).map(b=>b.toString('hex'))));
-        if(this.options.extended)diagnostics.forEach(c=>this.allowed.add('22'+c.did));
-        if(this.options.adjustments){
-            ['2324807ff7500010','2324b00060fd0001','2324b00060fb0001','2324b00060e50001','2324b00060f30001',
-             '2f0100','2f0101','2f0102','2f0103','2f0200','2f0201','2f0202','2f0300','2f0301'].forEach(h=>this.allowed.add(h));
-        }
+        this.selected=null;this.identity=null;this.diagnostic=null;
+        this.allowed=new Set(['22f190','22f101','22f150']);
     }
     trace(event) { if(this.options.trace)this.options.trace(Object.assign({ms:monotonicMs()},event)); }
     async init() {
@@ -58,18 +55,19 @@ class MhdTransport {
         if(!this.allowed.has(h))return Promise.reject(new Error('Request outside logging allowlist'));
         if(this.pending)return Promise.reject(new Error('Concurrent request refused'));
         if(this.closed||this.poisoned||!this.available)return Promise.reject(new Error('Transport not ready; reconnect required'));
-        if(!['22f190','22f101'].includes(h)&&!this.identified)return Promise.reject(new Error('Identify ROM first'));
+        if(!['22f190','22f101','22f150'].includes(h)&&!this.identified)return Promise.reject(new Error('Identify ROM first'));
         if(q[0]===0x2f&&!this.mhdVerified)return Promise.reject(new Error('Verify MHD marker first'));
         if(['22f300','22f302','22f300f302'].includes(h)&&!this.configured)return Promise.reject(new Error('Configure groups first'));
         return new Promise((resolve,reject)=>{
             let done=false,timer;
             const finish=(error,result)=>{
                 if(done)return;done=true;clearTimeout(timer);this.pending=null;
-                const optional=this.options.extended&&(diagnostics.some(c=>h==='22'+c.did)||h===this.batchRequest);
+                const optional=['22f101','22f150'].includes(h)||(this.selected&&this.selected.mode==='did'&&q[0]===0x22)||this.options.extended&&(diagnostics.some(c=>h==='22'+c.did)||h===this.batchRequest);
                 // A complete, correlated refusal of one optional adjustment is not a
                 // broken transport. Timeouts and malformed replies still poison it.
-                const adjustment=this.options.adjustments&&((q[0]===0x23&&h!=='2324807ff7500010')||q[0]===0x2f);
-                const refused=error&&((optional&&[0x11,0x12,0x22,0x31].includes(error.nrc))||
+                const marker=this.selected&&this.selected.controls&&this.selected.controls.marker;
+                const adjustment=this.options.adjustments&&((q[0]===0x23&&h!==marker)||q[0]===0x2f);
+                const refused=error&&((optional&&[0x11,0x12,0x21,0x22,0x31,0x33,0x7e,0x7f].includes(error.nrc))||
                     (adjustment&&[0x11,0x12,0x21,0x22,0x31,0x33,0x7e,0x7f].includes(error.nrc)));
                 if(error){if(!refused){this.poisoned=true;this.configured=false;}reject(error);}else resolve(result);
             };
@@ -87,22 +85,44 @@ class MhdTransport {
     }
     async identify() {
         this.identified=false;this.configured=false;this.mhdVerified=false;
+        this.selected=null;this.identity=null;this.diagnostic=null;this.extended=[];this.extraCache={};this.extendedStatus={};this.batchRequest=null;
+        this.allowed=new Set(['22f190','22f101','22f150']);
         const vinReply=await this.request(Buffer.from('22f190','hex'));
         const vinBytes=vinReply.uds.slice(3),vin=vinBytes.toString('utf8');
         if(vinBytes.length!==17||!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)||/^(.)\1{16}$/.test(vin))throw new Error('Invalid vehicle VIN response');
-        const svk=await this.request(Buffer.from('22f101','hex'));
-        const profileMatched=svk.uds.indexOf(Buffer.from('08'+profile.rom_prgid,'hex'))>=0&&
-           svk.uds.indexOf(Buffer.from('0d'+profile.calid,'hex'))>=0;
+        let svk=null,parsed=null,index=null,identificationError=null;
+        try{svk=await this.request(Buffer.from('22f101','hex'));parsed=Profiles.parseSvk(svk.uds);}
+        catch(e){if(this.poisoned)throw e;identificationError=e.message;}
+        let selected=Profiles.selectProfile(parsed,null);
+        if(selected.mode!=='mhd'){
+            try{const r=await this.request(Buffer.from('22f150','hex'));if(r.uds.length!==6)throw Error('Invalid SGBD index length');index=r.uds.slice(3).toString('hex').toUpperCase();}
+            catch(e){if(this.poisoned)throw e;identificationError=(identificationError?identificationError+' / ':'')+e.message;}
+            selected=Profiles.selectProfile(parsed,index);
+        }
+        this.selected=selected;
+        if(selected.mode==='mhd'){
+            const p=selected.logging;
+            ['22f300','22f302','22f300f302'].concat(setupSequence(p.rom_prgid,p.calid,p).map(b=>b.toString('hex'))).forEach(h=>this.allowed.add(h));
+            if(this.options.extended)diagnostics.forEach(c=>this.allowed.add('22'+c.did));
+            if(this.options.adjustments&&selected.controls)[selected.controls.marker].concat(Object.values(selected.controls.reads),selected.controls.commands).forEach(h=>this.allowed.add(h));
+        }else if(selected.mode==='did')selected.reads.forEach(r=>this.allowed.add('22'+r.did));
         this.identified=true;
-        return {vin,vinSource:'DME UDS 22F190 via MGU InternalTasu',
-            prgid:profileMatched?profile.rom_prgid:null,calid:profileMatched?profile.calid:null,
-            profilePrgid:profile.rom_prgid,profileCalid:profile.calid,profileMatched,
-            compatibilityWarning:profileMatched?null:'Unverified DME software / test profile',
-            svk:svk.uds.toString('hex')};
+        const swfl=parsed?parsed.swfl:[],swfk=parsed?parsed.swfk:[];
+        this.identity={vin,vinSource:'DME UDS 22F190 via MGU InternalTasu',prgid:swfl.length===1?swfl[0].key:null,calid:swfk.length===1?swfk[0].key:null,
+            software:parsed?parsed.entries:[],sgbdIndex:index,sgbd:selected.sgbd||null,identificationError,
+            profileId:selected.id,profileTitle:selected.title,profileMode:selected.mode,profileMatched:selected.mode==='mhd',
+            profilePrgid:selected.prgid||null,profileCalid:selected.calid||null,profileValidation:selected.validation,
+            compatibilityWarning:selected.mode==='mhd'?null:selected.mode==='did'?'Family catalog / vehicle validation pending':'No DME profile / MGU signals only',
+            svk:svk?svk.uds.toString('hex'):null};return this.identity;
     }
     async configure() {
         if(!this.identified)throw new Error('Identify ROM first');
-        for(const q of setupSequence(profile.rom_prgid,profile.calid)) {
+        if(this.selected.mode!=='mhd'){
+            if(this.selected.mode==='did'){this.diagnostic=new DiagnosticProfile(this,this.selected,monotonicMs);await this.diagnostic.configure();this.extendedStatus=this.diagnostic.support;}
+            this.configured=true;return;
+        }
+        const profile=this.selected.logging;
+        for(const q of setupSequence(profile.rom_prgid,profile.calid,profile)) {
             const r=await this.request(q);
             if(r.uds.length!==4)throw new Error('Unexpected dynamic DID acknowledgement');
         }
@@ -121,11 +141,20 @@ class MhdTransport {
     }
     async verifyMhd(){
         this.mhdVerified=false;
-        const r=await this.request(Buffer.from('2324807ff7500010','hex'));
+        if(!this.identified)throw Error('Identify ROM first');
+        if(!this.selected||!this.selected.controls)throw Error('MHD controls unavailable for selected profile');
+        const r=await this.request(Buffer.from(this.selected.controls.marker,'hex'));
         if(r.uds.slice(1,5).toString('ascii')!=='MHD2')throw new Error('MHD marker mismatch');
         this.mhdVerified=true;return r.uds.toString('hex');
     }
     async readCycle() {
+        if(!this.configured||!this.selected)throw Error('Configure groups first');
+        if(this.selected.mode==='did')return this.diagnostic.cycle();
+        if(this.selected.mode==='passive'){
+            await new Promise(r=>setTimeout(r,100));
+            return {mode:'passive',receivedMs:monotonicMs(),requestMs:0,decoded:profile.channels.map(c=>({index:c.index,name:c.name,unit:c.unit,value:null,status:'unavailable'})),extra:{}};
+        }
+        const selected=this.selected.logging;
         if(this.options.combined!==false) {
             const batch=this.batchRequest;
             let r;
@@ -136,16 +165,17 @@ class MhdTransport {
                 r=await this.request(Buffer.from('22f300f302','hex'));
             }
             const included=batch&&this.batchRequest?this.extended:[];
-            const expected=96+included.reduce((n,c)=>n+2+c.bytes,0);
-            if(r.uds.length!==expected||r.uds.slice(52,54).toString('hex')!=='f302')throw new Error('Invalid combined UDS response');
-            let offset=96;
+            const firstEnd=3+selected.groups.f300.data_bytes,baseEnd=firstEnd+2+selected.groups.f302.data_bytes;
+            const expected=baseEnd+included.reduce((n,c)=>n+2+c.bytes,0);
+            if(r.uds.length!==expected||r.uds.slice(firstEnd,firstEnd+2).toString('hex')!=='f302')throw new Error('Invalid combined UDS response');
+            let offset=baseEnd;
             for(const c of included){
                 const u=Buffer.concat([Buffer.from([0x62]),r.uds.slice(offset,offset+2+c.bytes)]);
                 this.extraCache[c.index]=decodeDiagnostic(c,u,r.receivedMs);offset+=2+c.bytes;
             }
-            const first=Object.assign({},r,{uds:r.uds.slice(0,52)});
-            const second=Object.assign({},r,{uds:Buffer.concat([Buffer.from([0x62]),r.uds.slice(52,96)])});
-            dataFromReply('f300',first.uds);dataFromReply('f302',second.uds);
+            const first=Object.assign({},r,{uds:r.uds.slice(0,firstEnd)});
+            const second=Object.assign({},r,{uds:Buffer.concat([Buffer.from([0x62]),r.uds.slice(firstEnd,baseEnd)])});
+            dataFromReply('f300',first.uds,selected);dataFromReply('f302',second.uds,selected);
             const extraSnapshot=Object.assign({},this.extraCache);
             // On ECUs refusing multi-DID reads, one supplementary read per 500 ms;
             // keep its own receipt time. Never overlap it with the core request.
@@ -158,9 +188,9 @@ class MhdTransport {
             return {f300:first,f302:second,combined:true,extra:extraSnapshot,extendedStatus:this.extendedStatus,combinedUds:r.uds.toString('hex')};
         }
         const first=await this.request(Buffer.from('22f300','hex'));
-        dataFromReply('f300',first.uds);
+        dataFromReply('f300',first.uds,selected);
         const second=await this.request(Buffer.from('22f302','hex'));
-        dataFromReply('f302',second.uds);
+        dataFromReply('f302',second.uds,selected);
         return {f300:first,f302:second};
     }
     close() {

@@ -18,7 +18,8 @@ function display(channel, value) {
     }
     return roundEven(value, channel.mhd_decimals);
 }
-function dataFromReply(group, reply) {
+function dataFromReply(group, reply, selected) {
+    const profile=selected||module.exports.profile;
     const spec = profile.groups[group];
     if (!spec) throw new Error('Unknown group');
     const b = Buffer.from(reply);
@@ -27,10 +28,11 @@ function dataFromReply(group, reply) {
     }
     return b.slice(3);
 }
-function decodeCycle(f300Reply, f302Reply) {
+function decodeCycle(f300Reply, f302Reply, selected) {
+    const profile=selected||module.exports.profile;
     // Both replies must belong to the same polling cycle. The caller retains
     // their individual receive times; these packets are not simultaneous.
-    const groups = {f300: dataFromReply('f300', f300Reply), f302: dataFromReply('f302', f302Reply)};
+    const groups = {f300: dataFromReply('f300', f300Reply,profile), f302: dataFromReply('f302', f302Reply,profile)};
     const values = [];
     return profile.channels.map(c => {
         const bytes = groups[c.group].slice(c.offset, c.offset + c.size);
@@ -43,7 +45,8 @@ function decodeCycle(f300Reply, f302Reply) {
         return {name: c.name, value, unit: c.unit, mhdCsvValue: display(c, value), rawHex: bytes.toString('hex')};
     });
 }
-function setupSequence(prgid, calid) {
+function setupSequence(prgid, calid, selected) {
+    const profile=selected||module.exports.profile;
     if (prgid !== profile.rom_prgid || calid !== profile.calid) throw new Error('ROM mismatch');
     // Return bytes only. Transport, positive-response checks and MGU testing
     // remain the caller's responsibility. Do not replay the full ENET startup.
