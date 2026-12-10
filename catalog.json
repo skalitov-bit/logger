@@ -1,15 +1,15 @@
 {
   "schema": 2,
-  "commit": "842b2867bdcd7b5c67b7cc4f255d05c24fd78414",
+  "commit": "f678ff430f1d1e81c78e827419df15c96fd4f9c1",
   "components": [
     {
       "id": "sergei_45e_logger",
       "kind": "app",
       "title": "Logger",
       "author": "skalitov-bit",
-      "description": "MGU ID7 test logger. DME version mismatch allowed with an unverified status; fixed decoding/control profile, other software not validated. GPU gauges, live charts, CSV and QR.",
-      "version": "0.12.1",
-      "highest": "0.12.1",
+      "description": "MGU ID7 logger with automatic DME software/profile detection, GPU gauges, live charts, CSV and QR. Exact MHD profile or DME8FF_R diagnostic fallback; experimental.",
+      "version": "0.13.0",
+      "highest": "0.13.0",
       "mguHmi": [
         "ID7"
       ],
@@ -22,15 +22,15 @@
       "icon": "sergei_45e_logger.png",
       "iconSha256": "bafab2f18e69025773eb49aaa777e1c6972301ac7b0cf5e518fe794239e1b81d",
       "artifact": {
-        "name": "sergei_45e_logger@0.12.1.tgz",
-        "url": "https://github.com/skalitov-bit/logger/releases/download/v0.12.1/sergei_45e_logger%400.12.1.tgz",
-        "size": 615226,
-        "sha256": "1a98c3ed82c0c83c637bbb0b9d347723c643b9abb4f2fba92a62568846a922dd"
+        "name": "sergei_45e_logger@0.13.0.tgz",
+        "url": "https://github.com/skalitov-bit/logger/releases/download/v0.13.0/sergei_45e_logger%400.13.0.tgz",
+        "size": 619227,
+        "sha256": "cda194f1b1227977e5df2ac28230e763bd80b8161746a7acd2a9b27291135ba4"
       },
       "texts": {
         "ru": {
           "title": "Logger",
-          "description": "Тестовый Logger 0.12.1 для MGU ID7. Несовпадение ПО DME не блокирует подключение и отмечается как непроверенное. Профиль декодирования и управления фиксированный; работа на другом ПО не подтверждена."
+          "description": "Logger 0.13.0: автоматическое определение ПО DME и выбор точного MHD-профиля или диагностического DME8FF_R. Для неизвестных DME — пассивные данные MGU. Тестовая сборка, проверка на автомобиле не выполнена."
         }
       }
     },
@@ -51,7 +51,7 @@
       "highest": "0.6.1",
       "artifact": {
         "name": "45e-logger-share@0.6.1.tgz",
-        "url": "https://github.com/skalitov-bit/logger/releases/download/v0.12.1/45e-logger-share%400.6.1.tgz",
+        "url": "https://github.com/skalitov-bit/logger/releases/download/v0.13.0/45e-logger-share%400.6.1.tgz",
         "size": 3462,
         "sha256": "a7d4df49064a6d96cafd589832e74bfc74afb6a7f5f6653090e07197328ee9b3"
       }
