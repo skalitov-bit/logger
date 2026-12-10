@@ -15,7 +15,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--out', type=pathlib.Path, default=root / 'release-out' / version)
 out = parser.parse_args().out.resolve()
 out.mkdir(parents=True, exist_ok=True)
-helper_root = root / 'native/45e-logger-share'
+helper_root = root / 'native/logger'
 helper = json.loads((helper_root / 'component.json').read_text(encoding='utf-8'))
 helper_name = f'{helper["id"]}@{helper["version"]}.tgz'
 helper_artifact = root / 'dist' / helper_name
@@ -46,9 +46,9 @@ catalog = {'schema': 2, 'components': [{
     'artifact': artifact(helper_name)}]}
 
 with zipfile.ZipFile(out / f'Logger-{version}.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
-    archive.writestr('mgu-repo/45e-logger/catalog.json', json.dumps(catalog, indent=2))
+    archive.writestr('mgu-repo/logger/catalog.json', json.dumps(catalog, indent=2))
     for c in catalog['components']:
-        name = c['artifact']['name']; archive.write(root / 'dist' / name, 'mgu-repo/45e-logger/' + name)
+        name = c['artifact']['name']; archive.write(root / 'dist' / name, 'mgu-repo/logger/' + name)
     for name in ('README.md', 'LICENSE'):
         archive.write(root / name, name)
 
