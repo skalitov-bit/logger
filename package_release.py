@@ -9,7 +9,7 @@ import tarfile
 import zipfile
 
 root = pathlib.Path(__file__).resolve().parent
-spec = json.loads((root / 'apps/sergei_45e_logger/app.json').read_text(encoding='utf-8'))
+spec = json.loads((root / 'apps/logger/app.json').read_text(encoding='utf-8'))
 version = spec['version']
 parser = argparse.ArgumentParser()
 parser.add_argument('--out', type=pathlib.Path, default=root / 'release-out' / version)

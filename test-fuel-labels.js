@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert'),fs=require('fs'),os=require('os'),path=require('path');
-const {FuelLabels,PRESETS}=require('./apps/sergei_45e_logger/fuel-labels');
+const {FuelLabels,PRESETS}=require('./apps/logger/fuel-labels');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'logger-fuel-')),file=path.join(dir,'fuel.json');
 const labels=new FuelLabels(file);
 assert.deepStrictEqual(labels.slots,[null,null,null,null]);assert.strictEqual(labels.slotLabel(1),'Slot 1');

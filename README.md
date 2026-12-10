@@ -34,8 +34,10 @@ Logger не прошивает DME и не редактирует карты. Ч
 
 Требуются Python 3 и Node.js на компьютере. Целевая среда MGU — Node.js 8.16.2.
 
+Исходники приложения находятся в `apps/logger`. Технический ID пакета `sergei_45e_logger` сохранён для совместимости обновлений Store и идентификаторов приложения на MGU.
+
 ```sh
-python kit/tools/build.py sergei_45e_logger
+python kit/tools/build.py logger
 node check-package.js
 node test-vin.js
 node test-fuel-labels.js
@@ -49,4 +51,4 @@ python package_release.py
 
 ## Лицензии
 
-Сохранены MIT License и уведомления MGU App Kit / idrive7-apps, лицензии шрифтов и QR-компонента. См. `LICENSE`, `apps/sergei_45e_logger/NOTICE` и лицензии компонентов. Logger — независимое приложение, не официальный продукт BMW или MHD.
+Сохранены MIT License и уведомления MGU App Kit / idrive7-apps, лицензии шрифтов и QR-компонента. См. `LICENSE`, `apps/logger/NOTICE` и лицензии компонентов. Logger — независимое приложение, не официальный продукт BMW или MHD.

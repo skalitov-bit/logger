@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MGU App Kit build: apps/<id>/app.json + main.js  ->  installable app.
+"""MGU App Kit build: apps/<folder>/app.json + main.js -> installable app.
 
     python3 kit/tools/build.py            # build every app in apps/
     python3 kit/tools/build.py car_vitals # just one
@@ -301,8 +301,8 @@ def manifest_for(spec):
     return {'proxies': proxies, 'services': PLATFORM_SERVICES}
 
 
-def make_icon(spec, out):
-    src = os.path.join(APPS, spec['id'], 'icon.png')
+def make_icon(spec, out, app_dir):
+    src = os.path.join(app_dir, 'icon.png')
     if os.path.exists(src):
         shutil.copy(src, out)
         return
@@ -310,9 +310,12 @@ def make_icon(spec, out):
     os.system(f'node "{os.path.join(HERE, "make_icon.js")}" "{spec.get("iconGlyph", spec["title"][:2])}" "{out}"')
 
 
-def build(app_id):
-    spec = json.load(open(os.path.join(APPS, app_id, 'app.json'), encoding='utf-8'))
-    spec.setdefault('id', app_id)
+def build(app_folder):
+    adir = os.path.join(APPS, app_folder)
+    spec = json.load(open(os.path.join(adir, 'app.json'), encoding='utf-8'))
+    spec.setdefault('id', app_folder)
+    # Keep installed identity and RHMI UUIDs stable when a source folder moves.
+    app_id = spec['id']
     ver = spec['version']
     stage = os.path.join(DIST, app_id)
     if os.path.commonpath([os.path.realpath(stage), os.path.realpath(DIST)]) != os.path.realpath(DIST) or os.path.realpath(stage) == os.path.realpath(DIST):
@@ -346,7 +349,6 @@ def build(app_id):
     json.dump({'name': app_id, 'version': ver, 'lockfileVersion': 1}, open(os.path.join(src, 'npm-shrinkwrap.json'), 'w', encoding='utf-8', newline='\n'))
     json.dump({'settings': {app_id: spec.get('config', {})}}, open(os.path.join(src, 'config', 'base.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
     # app code
-    adir = os.path.join(APPS, app_id)
     fetch_assets(adir, spec.get('assets', []))
     for f in os.listdir(adir):
         if f.endswith('.js'):
@@ -411,7 +413,7 @@ def build(app_id):
     json.dump(uidesc, open(os.path.join(pr, 'uiDescriptions', 'ID7', 'uiDescription.json'), 'w', encoding='utf-8', newline='\n'), indent=1)
     for lang in ('en_GB', 'en_US', 'de_DE'):
         json.dump(strings, open(os.path.join(pr, 'variantGroups', 'Common', 'texts', lang + '.json'), 'w', encoding='utf-8', newline='\n'), ensure_ascii=False)
-    make_icon(spec, os.path.join(pr, 'variantGroups', 'Common', 'images', icon))
+    make_icon(spec, os.path.join(pr, 'variantGroups', 'Common', 'images', icon), adir)
 
     ir = os.path.join(stage, 'rhmiData')
     os.makedirs(os.path.join(ir, 'uiDescription'))
@@ -456,4 +458,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-

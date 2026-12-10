@@ -1,10 +1,10 @@
 'use strict';
 // Synthetic identifiers only; no vehicle capture or personal VIN is required.
 const assert=require('assert'),fs=require('fs'),os=require('os'),path=require('path');
-const {MhdTransport}=require('./apps/sergei_45e_logger/mhd-transport');
-const {SessionRecorder}=require('./apps/sergei_45e_logger/session-recorder');
-const {profile}=require('./apps/sergei_45e_logger/channels');
-const spec=require('./apps/sergei_45e_logger/app.json');
+const {MhdTransport}=require('./apps/logger/mhd-transport');
+const {SessionRecorder}=require('./apps/logger/session-recorder');
+const {profile}=require('./apps/logger/channels');
+const spec=require('./apps/logger/app.json');
 function rig(vin){
  let receive;const state={vin,rom:true},calls=[];
  const sig={proxy:async()=>({shutdown:async()=>{}}),on:async(p,n,f)=>{receive=f;},onAvailable:async(p,f)=>f(true),call:async(p,n,v)=>{
