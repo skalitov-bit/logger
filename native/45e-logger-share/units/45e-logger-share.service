@@ -1,0 +1,20 @@
+[Unit]
+Description=45e Logger temporary Wi-Fi download access
+Requires=45e-logger-share.socket
+After=45e-logger-share.socket
+RequiresMountsFor=/var/opt
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/opt/45e-logger-share/current
+ExecStart=/usr/bin/node /var/opt/45e-logger-share/current/service.js
+ExecStopPost=/usr/bin/node /var/opt/45e-logger-share/current/firewall.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+UMask=0077
+LimitCORE=0
+StandardOutput=journal
+StandardError=journal

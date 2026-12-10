@@ -1,0 +1,219 @@
+'use strict';
+const path=require('path');
+const mgu=require('./kit/mgu');
+const {MhdTransport,monotonicMs}=require('./mhd-transport');
+const {SessionRecorder}=require('./session-recorder');
+const {LiveController}=require('./live-controller');
+const {DisplayModel}=require('./display-model');
+const {FuelLabels,PRESETS:FUEL_PRESETS}=require('./fuel-labels');
+const {profile}=require('./channels');
+const {ExtendedSignals}=require('./extended-channels');
+const {Adjustments}=require('./adjustments');
+const {drawDashboard}=require('./dashboard');
+const {drawLiveChart}=require('./live-chart');
+const {LogShare}=require('./log-share');
+const {drawShare}=require('./share-view');
+const P=require('./presentation');
+const {menuBanner,menuBackdrop}=require('./visual-theme');
+const {installGpuInterface,W:GPU_WIDTH}=require('./gpu-interface');
+mgu.run({async start(ctx){
+ const gpuUi=installGpuInterface(ctx);
+ const rec=new SessionRecorder(path.join(ctx.dataDir,'logs'),{source:ctx.telemetrySource});
+ const share=new LogShare(rec,ctx.shareOptions);
+ const model=new DisplayModel(path.join(ctx.dataDir,'display-channels.json'));
+ const fuel=new FuelLabels(path.join(ctx.dataDir,'slot-fuel.json'));
+ let fuelSlot=1,fuelDraft=null;
+ const recorded=ctx.telemetrySource&&ctx.telemetrySource.type==='recorded';
+ const extra=new ExtendedSignals(recorded?null:ctx.signals,monotonicMs,ctx.log);
+ let shuttingDown=false,promptReturn='MAIN';
+ const ctl=new LiveController({recorder:rec,extendedSource:extra,minimumCycleMs:ctx.spec.config.minimumCycleMs,
+  onRecordingSaved:metadata=>{Promise.resolve().then(async()=>{
+   if(shuttingDown||rec.active)return;
+   promptReturn=gpuUi.screen;
+   await text('SAVED_SUMMARY',P.duration(metadata.durationMs)+' / '+metadata.rows+' samples saved');
+   await ctx.ui.open('SAVED');
+  }).catch(failure);},
+  createTransport:override=>new MhdTransport(ctx.signals,{adjustments:true,extended:!recorded&&(!override||override.extended!==false)})});
+ const adj=new Adjustments(ctl,{audit:e=>ctx.log.info('MHD adjustment '+JSON.stringify(e))});
+ const cache={};let autoAttempted=false,recordBusy=false,notice='',noticeUntil=0,adjustNote='',adjustUntil=0,adjustFeature=null,lastPaint=0;
+ function memo(key,v,fn){if(cache[key]===v)return Promise.resolve();cache[key]=v;return fn();}
+ const text=(id,v)=>memo(id,v,()=>ctx.ui.text(id,v));
+ const enabled=(id,v)=>memo(id+':enabled',v,()=>ctx.ui.enabled(id,v));
+ const checked=(id,v)=>memo(id+':checked',v,()=>ctx.ui.checked(id,v));
+ const cells=(id,left,right)=>memo(id,left+'|'+right,()=>ctx.ui.cells(id,0,{Text1stCol:left,Text2ndCol:right}));
+ function tell(s){notice=s;noticeUntil=Date.now()+8000;}
+ function failure(e){ctx.log.warn(String(e&&e.stack||e));tell(P.friendlyError(e.message));}
+ const safe=fn=>async()=>{try{return await fn();}catch(e){failure(e);}};
+ function elapsed(){return rec.active?monotonicMs()-rec.t0:rec.metadata&&rec.metadata.durationMs||0;}
+ async function connect(){autoAttempted=true;try{await ctl.connect();}catch(e){failure(e);}}
+ async function dashboard(){await ctx.ui.open('MAIN');lastPaint=0;await renderDashboard();}
+ async function renderDashboard(){
+  // The renderer clock moves time continuously. Telemetry and recording keep
+  // their own cadence; no synthetic measurements are added between replies.
+  if(!gpuUi.enabled()&&Date.now()-lastPaint<240)return;lastPaint=Date.now();
+  const activeNotice=Date.now()<noticeUntil?notice:ctl.recordError?P.friendlyError(ctl.recordError):'';
+  const viewport=ctx.spec.screens.find(s=>s.name==='MAIN').viewport;
+  const draw=model.mode==='chart'?drawLiveChart:drawDashboard;
+  const cv=draw(ctx.canvas(viewport.w,viewport.h),{connection:ctx.telemetryLabel?ctx.telemetryLabel():P.connection(ctl),recording:rec.active,elapsed:P.duration(elapsed()),
+   ids:model.visible(),values:ctl.latest,fresh:ctl.fresh(),history:ctl.history,now:monotonicMs(),page:model.page,pages:model.pages(),notice:activeNotice,windowMs:model.windowMs});
+  await Promise.all([ctx.ui.image('DASH_GFX',cv),text('DASH_REC',recordBusy?'Wait...':rec.active?'Stop':'Record'),
+   text('DASH_VIEW',model.mode==='chart'?'Gauge tiles':'Live chart'),
+   enabled('DASH_REC',!recordBusy),enabled('DASH_PAGE',model.pages()>1)]);
+ }
+ async function toggleRecord(){
+  if(recordBusy)return;recordBusy=true;
+  try{
+   if(rec.active){ctl.stopRecording('manual');tell(ctl.recordError?P.friendlyError(ctl.recordError):'Recording saved');}
+   else{await ctl.startRecording(900000);tell('Recording all '+profile.channels.length+' channels');}
+  }finally{recordBusy=false;lastPaint=0;}
+ }
+ async function renderMenu(){await Promise.all([
+  text('MENU_STATUS',(ctx.telemetryLabel?ctx.telemetryLabel():P.connection(ctl)).text+' / '+(rec.active?'Recording '+P.duration(elapsed()):'Recording off')),
+  text('MENU_DASH','Gauge tiles'+(model.mode==='tiles'?' [active]':'')),
+  text('MENU_CHART','Live chart'+(model.mode==='chart'?' [active]':'')),
+  text('MENU_WINDOW','Chart window / '+model.windowMs/1000+' s')]);}
+ async function renderView(){
+  await text('VIEW_STATUS',model.selected.length+' gauges selected / '+model.pages()+' pages / '+model.pageSize()+' per '+(model.mode==='chart'?'chart':'screen'));
+  const first=model.selected.slice(0,model.pageSize()).map(id=>P.NAMES[id]);
+  await text('VIEW_SELECTION',first.length?'First page: '+first.join(', ')+(model.selected.length>first.length?' / +'+(model.selected.length-first.length)+' on next pages':''):'No gauges selected. Check a set or choose individual channels.');
+  for(let i=0;i<P.PRESETS.length;i++){
+   const p=P.PRESETS[i],count=p.ids.filter(id=>model.selected.includes(id)).length;
+   await Promise.all([text('PRESET_'+i,p.name+' / '+count+' of '+p.ids.length),checked('PRESET_'+i,count===p.ids.length)]);
+  }
+  await text('VIEW_BACK','Done / show '+model.selected.length+' gauges');
+ }
+ async function renderGroups(){
+  await text('GROUP_STATUS',model.selected.length+' selected / '+profile.channels.length+' listed');
+  for(let i=0;i<P.GROUPS.length;i++){const g=P.GROUPS[i];await text('GROUP_'+i,g.name+' - '+g.ids.filter(id=>model.selected.includes(id)).length+' selected');}
+ }
+ async function renderPicker(){
+  const channels=model.picker();
+  await text('PICK_STATUS',model.selected.length+' selected / '+P.GROUPS[model.group].name+' / '+(model.pickerPage+1)+' of '+model.pickerPages());
+  for(let i=0;i<4;i++){
+   const c=channels[i];await Promise.all([text('PICK_'+i,c?P.NAMES[c.index]:''),checked('PICK_'+i,!!c&&model.selected.includes(c.index)),enabled('PICK_'+i,!!c)]);
+  }
+  await Promise.all([enabled('PICK_PREV',model.pickerPage>0),enabled('PICK_NEXT',model.pickerPage<model.pickerPages()-1)]);
+ }
+ const adjustmentScreens=['ADJUST','MAPS','FLAPS','COOLING'];
+ function adjStatus(screen){
+  if(adj.applying)return 'Applying setting...';
+  const feature={MAPS:'map',FLAPS:'flap',COOLING:'cooling'}[screen];
+  if(feature){const status=adj.status(feature);if(!status.available)return status.message;if(feature===adjustFeature&&Date.now()<adjustUntil)return adjustNote;return 'Available / current setting read from DME';}
+  if(adj.busy||ctl.connecting)return 'Checking each control...';
+  if(adj.view())return ['map','flap','cooling'].filter(key=>adj.status(key).available).length+' of 3 controls available';
+  return adj.status('map').message;
+ }
+ async function renderAdjust(screen){
+  const s=adj.view(),updates=[text(screen+'_STATUS',adjStatus(screen))];
+  if(screen==='ADJUST'){
+   updates.push(cells('ADJ_MAPS','Engine map',adj.status('map').available?fuel.slotLabel(s.map):adj.status('map').message));
+   updates.push(cells('ADJ_FLAPS','Exhaust flap',adj.status('flap').available?P.FLAPS[s.flap]:adj.status('flap').message));
+   updates.push(cells('ADJ_COOLING','Maximum cooling',adj.status('cooling').available?(s.cooling?'On':'Off'):adj.status('cooling').message));
+   updates.push(enabled('ADJ_REFRESH',!adj.busy));
+  }else{
+   const key=screen==='MAPS'?'map':screen==='FLAPS'?'flap':'cooling';
+   const available=adj.status(key).available;
+   const current=!available?'':key==='map'?'Active: '+fuel.slotLabel(s.map):key==='flap'?'Active: '+P.FLAPS[s.flap]:'Active: '+(s.cooling?'Maximum cooling':'Normal cooling');
+   updates.push(text(screen+'_CURRENT',current));
+   const buttons=screen==='MAPS'?[1,2,3,4]:screen==='FLAPS'?[0,1,2]:[0,1];
+   buttons.forEach(v=>{
+    const id=key==='map'?'MAP_'+v:key==='flap'?'FLAP_'+v:'COOL_'+v;
+    let label=key==='map'?fuel.slotLabel(v):key==='flap'?['Automatic - vehicle control','Open','Closed'][v]:['Off - normal cooling','On - maximum cooling'][v];
+    if(available&&s[key]===v)label+=' [active]';
+    updates.push(text(id,label));
+    const canCool=key!=='cooling'||v===0||(ctl.fresh()&&ctl.latest[15].value>500);
+    updates.push(enabled(id,available&&!adj.applying&&canCool));
+   });
+   if(screen==='COOLING')updates.push(text('COOLING_HELP',!available?'':ctl.fresh()&&ctl.latest[15].value>500?'Extra cooling while the engine is running':'Start the engine to enable maximum cooling'));
+   if(screen==='MAPS')for(let slot=1;slot<=4;slot++)updates.push(text('MAP_FUEL_'+slot,'Edit fuel for slot '+slot));
+  }
+  await Promise.all(updates);
+ }
+ async function refreshAdjust(){try{await adj.refresh();}catch(e){adjustNote=P.friendlyError(e.message);adjustUntil=Date.now()+8000;ctx.log.warn(e.message);}}
+ async function renderFuel(){
+  const preset=FUEL_PRESETS.find(p=>p.id===fuelDraft);
+  await Promise.all([text('FUEL_SLOT','Fuel for slot '+fuelSlot),text('FUEL_VALUE','Selected: '+(preset?preset.label:'Not set')),
+   ...FUEL_PRESETS.map(p=>checked('FUEL_'+p.id,p.id===fuelDraft))]);
+ }
+ async function openFuel(slot){fuelSlot=slot;fuelDraft=fuel.get(slot);await renderFuel();await ctx.ui.open('FUEL');}
+ async function closeFuel(){await renderAdjust('MAPS');await ctx.ui.open('MAPS');}
+ async function openAdjust(screen){await ctx.ui.open(screen);await renderAdjust(screen);if(!adj.fresh())await refreshAdjust();await renderAdjust(screen);}
+ function applyAdjust(screen,key,value){return safe(async()=>{
+  adjustFeature=key;
+  try{await adj.apply(key,value);adjustNote=P.outcome(adj.note);adjustUntil=Date.now()+8000;}
+  catch(e){adjustNote=P.friendlyError(e.message);adjustUntil=Date.now()+8000;ctx.log.warn(e.message);}
+  await renderAdjust(screen);
+ });}
+ async function renderSession(){
+  const status=rec.active?'Recording all '+profile.channels.length+' channels':rec.metadata?(rec.metadata.complete?'Last recording saved':'Recording stopped - check storage'):'No recordings in this session';
+  await Promise.all([text('SESSION_STATUS',status),cells('SESSION_TIME','Duration',P.duration(elapsed())),cells('SESSION_ROWS','Samples',String(rec.rows||0)),
+   text('SESSION_RECORD',rec.active?'Stop and save':'Start recording'),enabled('SESSION_RECORD',!recordBusy),
+   text('SESSION_SHARE','Send logs to phone / QR')]);
+ }
+ async function renderShare(){
+  const view=share.view();
+  const canvas=gpuUi.enabled()?ctx.canvas(GPU_WIDTH,656):ctx.canvas(1600,520);
+  await Promise.all([ctx.ui.image('SHARE_GFX',drawShare(canvas,view)),enabled('SHARE_NEW',!share.busy),enabled('SHARE_CLOSE',!!share.url||share.busy)]);
+ }
+ async function startShare(){const task=share.start();await renderShare();await task;if(ctx.ui.isVisible('SHARE'))await renderShare();}
+ async function renderConnection(){
+  const s=P.connection(ctl);
+  const ext=ctl.transport&&ctl.transport.extendedStatus;
+  const detail=ctl.running?ctl.rate().toFixed(1)+' Hz measured / '+(ctl.extensionWarning?'extra DIDs disabled after probe error':(ext?Object.keys(ext).filter(k=>ext[k]==='supported').length:0)+' of 5 extra DIDs')+' / hybrid RAW':s.detail;
+  await Promise.all([text('CONNECTION_STATUS',s.text),text('CONNECTION_DETAIL',detail),text('CONNECTION_RATE',ctl.minimumCycleMs===25?'Polling: fast (25 ms minimum)':'Polling: normal (100 ms minimum)'),text('CONNECTION_START',/^Error/.test(ctl.state)?'Reconnect':'Connect'),
+   enabled('CONNECTION_START',!ctl.running&&!ctl.connecting),enabled('CONNECTION_STOP',ctl.running||!!ctl.connecting)]);
+ }
+ const open=(screen,render)=>safe(async()=>{await ctx.ui.open(screen);if(render)await render();});
+ ctx.ui.onClick('DASH_REC',safe(toggleRecord));
+ ctx.ui.onClick('DASH_PAGE',safe(async()=>{model.move(1);lastPaint=0;await renderDashboard();}));
+ ctx.ui.onClick('DASH_VIEW',safe(async()=>{model.setMode(model.mode==='chart'?'tiles':'chart');lastPaint=0;await renderDashboard();}));ctx.ui.onClick('DASH_MENU',open('MENU',renderMenu));
+ ctx.ui.onClick('MENU_DASH',safe(async()=>{model.setMode('tiles');await dashboard();}));ctx.ui.onClick('MENU_VIEW',open('VIEW',renderView));
+ ctx.ui.onClick('MENU_CHART',safe(async()=>{model.setMode('chart');await dashboard();}));
+ ctx.ui.onClick('MENU_WINDOW',safe(async()=>{model.cycleWindow();await renderMenu();}));
+ ctx.ui.onClick('MENU_ADJ',safe(()=>openAdjust('ADJUST')));ctx.ui.onClick('MENU_SESSION',open('SESSION',renderSession));ctx.ui.onClick('MENU_CONNECTION',open('CONNECTION',renderConnection));
+ for(let i=0;i<P.PRESETS.length;i++)ctx.ui.onClick('PRESET_'+i,safe(async()=>{model.toggleSet(P.PRESETS[i].ids);model.page=0;await renderView();}));
+ ctx.ui.onClick('VIEW_CUSTOM',open('GROUPS',renderGroups));ctx.ui.onClick('VIEW_BACK',safe(dashboard));
+ ctx.ui.onClick('VIEW_CLEAR',safe(async()=>{model.set([]);await renderView();}));
+ for(let i=0;i<P.GROUPS.length;i++)ctx.ui.onClick('GROUP_'+i,safe(async()=>{model.setGroup(i);await ctx.ui.open('CHANNELS');await renderPicker();}));
+ ctx.ui.onClick('GROUP_ALL',safe(async()=>{model.set(profile.channels.map(c=>c.index));await renderGroups();}));
+ ctx.ui.onClick('GROUP_CLEAR',safe(async()=>{model.set([]);await renderGroups();}));ctx.ui.onClick('GROUP_DONE',open('VIEW',renderView));
+ for(let i=0;i<4;i++)ctx.ui.onClick('PICK_'+i,safe(async()=>{const c=model.picker()[i];if(c)model.toggle(c.index);await renderPicker();}));
+ ctx.ui.onClick('PICK_PREV',safe(async()=>{model.pickerMove(-1);await renderPicker();}));ctx.ui.onClick('PICK_NEXT',safe(async()=>{model.pickerMove(1);await renderPicker();}));
+ ctx.ui.onClick('PICK_DONE',open('GROUPS',renderGroups));
+ ['MAPS','FLAPS','COOLING'].forEach(s=>{ctx.ui.onClick('ADJ_'+s,safe(()=>openAdjust(s)));ctx.ui.onClick(s+'_BACK',safe(()=>openAdjust('ADJUST')));});
+ ctx.ui.onClick('ADJ_REFRESH',safe(refreshAdjust));ctx.ui.onClick('ADJ_BACK',safe(dashboard));
+ for(let i=1;i<=4;i++)ctx.ui.onClick('MAP_'+i,applyAdjust('MAPS','map',i));
+ for(let i=1;i<=4;i++)ctx.ui.onClick('MAP_FUEL_'+i,safe(()=>openFuel(i)));
+ for(const p of FUEL_PRESETS)ctx.ui.onClick('FUEL_'+p.id,safe(async()=>{fuelDraft=p.id;await renderFuel();}));
+ ctx.ui.onClick('FUEL_CLEAR',safe(async()=>{fuelDraft=null;await renderFuel();}));
+ ctx.ui.onClick('FUEL_SAVE',safe(async()=>{fuel.set(fuelSlot,fuelDraft);await closeFuel();}));
+ ctx.ui.onClick('FUEL_BACK',safe(closeFuel));
+ for(let i=0;i<3;i++)ctx.ui.onClick('FLAP_'+i,applyAdjust('FLAPS','flap',i));
+ for(let i=0;i<2;i++)ctx.ui.onClick('COOL_'+i,applyAdjust('COOLING','cooling',i));
+ ctx.ui.onClick('SESSION_RECORD',safe(async()=>{await toggleRecord();await renderSession();}));ctx.ui.onClick('SESSION_BACK',safe(dashboard));
+ ctx.ui.onClick('SESSION_SHARE',safe(async()=>{await ctx.ui.open('SHARE');await startShare();}));
+ ctx.ui.onClick('SAVED_SEND',safe(async()=>{await ctx.ui.open('SHARE');await startShare();}));
+ ctx.ui.onClick('SAVED_BACK',safe(async()=>{await ctx.ui.open(promptReturn==='SAVED'?'MAIN':promptReturn);if(promptReturn==='SESSION')await renderSession();else if(promptReturn==='MAIN')await renderDashboard();}));
+ ctx.ui.onClick('SHARE_NEW',safe(startShare));
+ ctx.ui.onClick('SHARE_CLOSE',safe(async()=>{share.close();await renderShare();}));
+ ctx.ui.onClick('SHARE_BACK',safe(async()=>{share.close();await ctx.ui.open('SESSION');await renderSession();}));
+ ctx.ui.onClick('CONNECTION_START',safe(connect));ctx.ui.onClick('CONNECTION_STOP',safe(async()=>{await ctl.disconnect('manual');tell('Connection stopped');await renderConnection();}));ctx.ui.onClick('CONNECTION_BACK',safe(dashboard));
+ ctx.ui.onClick('CONNECTION_RATE',safe(async()=>{ctl.setMinimumCycleMs(ctl.minimumCycleMs===25?100:25);await renderConnection();}));
+ ctx.loop('MAIN',4,renderDashboard);ctx.loop('MENU',1,renderMenu);ctx.loop('SESSION',1,renderSession);ctx.loop('CONNECTION',1,renderConnection);
+ ctx.loop('SHARE',1,renderShare);
+ adjustmentScreens.forEach(screen=>ctx.loop(screen,2,async()=>{
+  if(ctl.running&&!adj.busy&&Date.now()-adj.lastRefresh>3000)await refreshAdjust();
+  await renderAdjust(screen);
+ }));
+ ctx.ui.onVisible((name,on)=>{if(name==='SHARE'&&!on)share.close();if(on){Object.keys(cache).forEach(k=>delete cache[k]);lastPaint=0;
+  const screen=ctx.spec.screens.find(s=>s.name===name);
+  if(screen&&screen.banner&&!gpuUi.enabled()){
+   const decorated=ctx.ui.backdrop&&ctx.ui.backdrop(name,menuBackdrop(ctx.canvas(1600,600)));
+   ctx.ui.image(screen.banner,menuBanner(ctx.canvas(1600,110),screen.title,!decorated)).catch(failure);
+  }
+  if(name==='MAIN'&&!autoAttempted)connect();}});
+ if(ctx.ui.isVisible&&ctx.ui.isVisible('MAIN'))connect();
+ ctx.app.on('shutdown',()=>{shuttingDown=true;share.close();return ctl.disconnect('application shutdown');});
+ process.on('exit',()=>{try{rec.stop('process exit');}catch(e){ctx.log.error(e);}});
+ process.on('SIGTERM',()=>{shuttingDown=true;share.close();ctl.disconnect('SIGTERM').then(()=>process.exit(0),()=>process.exit(1));});
+}}).catch(()=>process.exit(1));

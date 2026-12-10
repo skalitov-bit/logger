@@ -1,0 +1,785 @@
+{
+  "id": "sergei_45e_logger",
+  "title": "Logger",
+  "description": "Full GPU interface, smooth live charts, 65 selectable channels and adaptive batched logging.",
+  "version": "0.12.0",
+  "vendor": "Sergei",
+  "loggingId": "O45L",
+  "iconGlyph": "gauge",
+  "maxDiskUsage": 268435456,
+  "memoryKB": 98304,
+  "signals": {
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "_instances": "SystemFunctionsInternalTasuInst1",
+      "_methods": [
+        "sendTasuRequest"
+      ],
+      "_broadcasts": [
+        "sendTasuResponse"
+      ]
+    },
+    "de.bmw.infotainment.vehicle.CDS": {
+      "statusEngineTemperature": "rs",
+      "statusEngineStatus": "rs"
+    },
+    "de.bmw.infotainment.drivingexcitement.Efficiencytainment2": {
+      "statusChargeOfBatteryHybrid": "rs",
+      "statusBatteryTemperature": "rs",
+      "statusPowerRelativHybrid": "rs",
+      "statusOperatingModeHybrid": "rs"
+    },
+    "de.bmw.infotainment.lsc.LSCDataSink": {
+      "statusHighVoltageStorage": "s"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "highVoltageStorageInfoToExternal": "s"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Logger",
+      "graphic": "DASH_GFX",
+      "layout": "full",
+      "buttons": [
+        [
+          "DASH_REC",
+          "Record"
+        ],
+        [
+          "DASH_PAGE",
+          "Next"
+        ],
+        [
+          "DASH_VIEW",
+          "Live chart"
+        ],
+        [
+          "DASH_MENU",
+          "Menu"
+        ]
+      ],
+      "header": false,
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "w": 1836,
+        "h": 656
+      }
+    },
+    {
+      "name": "MENU",
+      "kind": "menu",
+      "title": "Menu",
+      "items": [
+        [
+          "graphic",
+          "MENU_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "MENU_STATUS",
+          "Ready"
+        ],
+        [
+          "button",
+          "MENU_DASH",
+          "Dashboard"
+        ],
+        [
+          "button",
+          "MENU_CHART",
+          "Live chart"
+        ],
+        [
+          "button",
+          "MENU_WINDOW",
+          "Chart window / 60 s"
+        ],
+        [
+          "button",
+          "MENU_VIEW",
+          "Choose gauges"
+        ],
+        [
+          "button",
+          "MENU_ADJ",
+          "MHD controls"
+        ],
+        [
+          "button",
+          "MENU_SESSION",
+          "Recording"
+        ],
+        [
+          "button",
+          "MENU_CONNECTION",
+          "Connection"
+        ]
+      ],
+      "parent": "MAIN",
+      "banner": "MENU_BANNER",
+      "header": false
+    },
+    {
+      "name": "VIEW",
+      "kind": "menu",
+      "title": "Choose gauges",
+      "items": [
+        [
+          "graphic",
+          "VIEW_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "VIEW_STATUS",
+          ""
+        ],
+        [
+          "text",
+          "VIEW_HELP",
+          "Check to add a set; uncheck to remove it. Sets share some gauges."
+        ],
+        [
+          "checkbox",
+          "PRESET_0",
+          "Overview"
+        ],
+        [
+          "checkbox",
+          "PRESET_1",
+          "Boost"
+        ],
+        [
+          "checkbox",
+          "PRESET_2",
+          "Fuel & temperature"
+        ],
+        [
+          "checkbox",
+          "PRESET_3",
+          "Ignition"
+        ],
+        [
+          "checkbox",
+          "PRESET_4",
+          "Tuning targets"
+        ],
+        [
+          "checkbox",
+          "PRESET_5",
+          "45e hybrid (RAW)"
+        ],
+        [
+          "button",
+          "VIEW_CUSTOM",
+          "Choose individual channels"
+        ],
+        [
+          "button",
+          "VIEW_CLEAR",
+          "Clear selection"
+        ],
+        [
+          "text3",
+          "VIEW_SELECTION",
+          ""
+        ],
+        [
+          "button",
+          "VIEW_BACK",
+          "Done / show gauges"
+        ]
+      ],
+      "parent": "MAIN",
+      "banner": "VIEW_BANNER",
+      "header": false
+    },
+    {
+      "name": "GROUPS",
+      "kind": "menu",
+      "title": "Individual channels",
+      "items": [
+        [
+          "graphic",
+          "GROUPS_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "GROUP_STATUS",
+          ""
+        ],
+        [
+          "button",
+          "GROUP_0",
+          "Engine & airflow"
+        ],
+        [
+          "button",
+          "GROUP_1",
+          "Boost & wastegate"
+        ],
+        [
+          "button",
+          "GROUP_2",
+          "Fuel & temperatures"
+        ],
+        [
+          "button",
+          "GROUP_3",
+          "Ignition & timing"
+        ],
+        [
+          "button",
+          "GROUP_4",
+          "Limits & status"
+        ],
+        [
+          "button",
+          "GROUP_5",
+          "Tuning targets & temperatures"
+        ],
+        [
+          "button",
+          "GROUP_6",
+          "45e hybrid (RAW)"
+        ],
+        [
+          "button",
+          "GROUP_ALL",
+          "Select all 65"
+        ],
+        [
+          "button",
+          "GROUP_CLEAR",
+          "Clear selection"
+        ],
+        [
+          "button",
+          "GROUP_DONE",
+          "Review selection"
+        ]
+      ],
+      "parent": "VIEW",
+      "banner": "GROUPS_BANNER",
+      "header": false
+    },
+    {
+      "name": "CHANNELS",
+      "kind": "menu",
+      "title": "Select channels",
+      "items": [
+        [
+          "graphic",
+          "CHANNELS_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "PICK_STATUS",
+          ""
+        ],
+        [
+          "checkbox",
+          "PICK_0",
+          "Channel"
+        ],
+        [
+          "checkbox",
+          "PICK_1",
+          "Channel"
+        ],
+        [
+          "checkbox",
+          "PICK_2",
+          "Channel"
+        ],
+        [
+          "checkbox",
+          "PICK_3",
+          "Channel"
+        ],
+        [
+          "button",
+          "PICK_PREV",
+          "Previous"
+        ],
+        [
+          "button",
+          "PICK_NEXT",
+          "Next"
+        ],
+        [
+          "button",
+          "PICK_DONE",
+          "Back to categories"
+        ]
+      ],
+      "parent": "GROUPS",
+      "banner": "CHANNELS_BANNER",
+      "header": false
+    },
+    {
+      "name": "ADJUST",
+      "kind": "menu",
+      "title": "MHD controls",
+      "items": [
+        [
+          "graphic",
+          "ADJUST_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "ADJUST_STATUS",
+          "Reading settings..."
+        ],
+        [
+          "twocol",
+          "ADJ_MAPS",
+          "Engine map"
+        ],
+        [
+          "twocol",
+          "ADJ_FLAPS",
+          "Exhaust flap"
+        ],
+        [
+          "twocol",
+          "ADJ_COOLING",
+          "Cooling"
+        ],
+        [
+          "button",
+          "ADJ_REFRESH",
+          "Refresh settings"
+        ],
+        [
+          "button",
+          "ADJ_BACK",
+          "Back to dashboard"
+        ]
+      ],
+      "parent": "MENU",
+      "banner": "ADJUST_BANNER",
+      "header": false
+    },
+    {
+      "name": "MAPS",
+      "kind": "menu",
+      "title": "Engine map",
+      "items": [
+        [
+          "graphic",
+          "MAPS_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "MAPS_STATUS",
+          ""
+        ],
+        [
+          "text",
+          "MAPS_CURRENT",
+          ""
+        ],
+        [
+          "button",
+          "MAP_1",
+          "Slot 1"
+        ],
+        [
+          "button",
+          "MAP_2",
+          "Slot 2"
+        ],
+        [
+          "button",
+          "MAP_3",
+          "Slot 3"
+        ],
+        [
+          "button",
+          "MAP_4",
+          "Slot 4"
+        ],
+        [
+          "button",
+          "MAP_FUEL_1",
+          "Edit fuel for slot 1"
+        ],
+        [
+          "button",
+          "MAP_FUEL_2",
+          "Edit fuel for slot 2"
+        ],
+        [
+          "button",
+          "MAP_FUEL_3",
+          "Edit fuel for slot 3"
+        ],
+        [
+          "button",
+          "MAP_FUEL_4",
+          "Edit fuel for slot 4"
+        ],
+        [
+          "button",
+          "MAPS_BACK",
+          "Back to controls"
+        ]
+      ],
+      "parent": "ADJUST",
+      "banner": "MAPS_BANNER",
+      "header": false,
+      "mapSlots": true
+    },
+    {
+      "name": "FUEL",
+      "kind": "menu",
+      "title": "Slot fuel",
+      "fuelEditor": true,
+      "parent": "MAPS",
+      "header": false,
+      "items": [
+        [
+          "text",
+          "FUEL_SLOT",
+          ""
+        ],
+        [
+          "text",
+          "FUEL_VALUE",
+          "Not set"
+        ],
+        [
+          "checkbox",
+          "FUEL_RON_95",
+          "95 RON"
+        ],
+        [
+          "checkbox",
+          "FUEL_RON_98",
+          "98 RON"
+        ],
+        [
+          "checkbox",
+          "FUEL_RON_102",
+          "102 RON"
+        ],
+        [
+          "checkbox",
+          "FUEL_AKI_91",
+          "91 AKI"
+        ],
+        [
+          "checkbox",
+          "FUEL_AKI_93",
+          "93 AKI"
+        ],
+        [
+          "checkbox",
+          "FUEL_AKI_95",
+          "95 AKI"
+        ],
+        [
+          "checkbox",
+          "FUEL_E_20",
+          "E20"
+        ],
+        [
+          "checkbox",
+          "FUEL_E_30",
+          "E30"
+        ],
+        [
+          "checkbox",
+          "FUEL_E_40",
+          "E40"
+        ],
+        [
+          "checkbox",
+          "FUEL_E_85",
+          "E85"
+        ],
+        [
+          "button",
+          "FUEL_CLEAR",
+          "Clear label"
+        ],
+        [
+          "button",
+          "FUEL_SAVE",
+          "Save"
+        ],
+        [
+          "button",
+          "FUEL_BACK",
+          "Cancel"
+        ]
+      ]
+    },
+    {
+      "name": "FLAPS",
+      "kind": "menu",
+      "title": "Exhaust flap",
+      "items": [
+        [
+          "graphic",
+          "FLAPS_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "FLAPS_STATUS",
+          ""
+        ],
+        [
+          "text",
+          "FLAPS_CURRENT",
+          ""
+        ],
+        [
+          "button",
+          "FLAP_0",
+          "Automatic - vehicle control"
+        ],
+        [
+          "button",
+          "FLAP_1",
+          "Open"
+        ],
+        [
+          "button",
+          "FLAP_2",
+          "Closed"
+        ],
+        [
+          "button",
+          "FLAPS_BACK",
+          "Back to controls"
+        ]
+      ],
+      "parent": "ADJUST",
+      "banner": "FLAPS_BANNER",
+      "header": false
+    },
+    {
+      "name": "COOLING",
+      "kind": "menu",
+      "title": "Maximum cooling",
+      "items": [
+        [
+          "graphic",
+          "COOLING_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "COOLING_STATUS",
+          ""
+        ],
+        [
+          "text",
+          "COOLING_CURRENT",
+          ""
+        ],
+        [
+          "button",
+          "COOL_0",
+          "Off - normal cooling"
+        ],
+        [
+          "button",
+          "COOL_1",
+          "On - maximum cooling"
+        ],
+        [
+          "text",
+          "COOLING_HELP",
+          "Start engine to enable"
+        ],
+        [
+          "button",
+          "COOLING_BACK",
+          "Back to controls"
+        ]
+      ],
+      "parent": "ADJUST",
+      "banner": "COOLING_BANNER",
+      "header": false
+    },
+    {
+      "name": "SESSION",
+      "kind": "menu",
+      "title": "Recording",
+      "items": [
+        [
+          "graphic",
+          "SESSION_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "SESSION_STATUS",
+          "No recordings yet"
+        ],
+        [
+          "twocol",
+          "SESSION_TIME",
+          "Duration"
+        ],
+        [
+          "twocol",
+          "SESSION_ROWS",
+          "Samples"
+        ],
+        [
+          "button",
+          "SESSION_RECORD",
+          "Start recording"
+        ],
+        [
+          "button",
+          "SESSION_SHARE",
+          "Send logs to phone / QR"
+        ],
+        [
+          "text",
+          "SESSION_HELP",
+          "65 columns / missing values blank / up to 15 min"
+        ],
+        [
+          "button",
+          "SESSION_BACK",
+          "Back to dashboard"
+        ]
+      ],
+      "parent": "MENU",
+      "banner": "SESSION_BANNER",
+      "header": false
+    },
+    {
+      "name": "CONNECTION",
+      "kind": "menu",
+      "title": "Connection",
+      "items": [
+        [
+          "graphic",
+          "CONNECTION_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "CONNECTION_STATUS",
+          "Disconnected"
+        ],
+        [
+          "text",
+          "CONNECTION_DETAIL",
+          ""
+        ],
+        [
+          "button",
+          "CONNECTION_RATE",
+          "Polling: fast (25 ms minimum)"
+        ],
+        [
+          "button",
+          "CONNECTION_START",
+          "Connect"
+        ],
+        [
+          "button",
+          "CONNECTION_STOP",
+          "Disconnect"
+        ],
+        [
+          "button",
+          "CONNECTION_BACK",
+          "Back to dashboard"
+        ]
+      ],
+      "parent": "MENU",
+      "banner": "CONNECTION_BANNER",
+      "header": false
+    },
+    {
+      "name": "SAVED",
+      "kind": "menu",
+      "title": "Recording saved",
+      "dialog": true,
+      "parent": "MAIN",
+      "header": false,
+      "items": [
+        [
+          "text",
+          "SAVED_QUESTION",
+          "Send log to your phone?"
+        ],
+        [
+          "text",
+          "SAVED_SUMMARY",
+          ""
+        ],
+        [
+          "button",
+          "SAVED_SEND",
+          "Send to phone"
+        ],
+        [
+          "button",
+          "SAVED_BACK",
+          "Later"
+        ]
+      ]
+    },
+    {
+      "name": "SHARE",
+      "kind": "canvas",
+      "title": "Send logs to phone",
+      "graphic": "SHARE_GFX",
+      "layout": "standard",
+      "parent": "SESSION",
+      "buttons": [
+        [
+          "SHARE_NEW",
+          "New QR"
+        ],
+        [
+          "SHARE_CLOSE",
+          "Close"
+        ],
+        [
+          "SHARE_BACK",
+          "Back"
+        ]
+      ]
+    }
+  ],
+  "settings": [],
+  "config": {
+    "vinSource": "Read vehicle VIN from DME via MGU InternalTasu for each connection; store in session JSON and CSV. No fixed VIN binding.",
+    "prgid": "00005D55468205",
+    "calid": "00006252468201",
+    "transport": "InternalTasu",
+    "mode": "22f300f302",
+    "minimumCycleMs": 25,
+    "validation": "47 base channels vehicle verified. 18 new channels definition/test-fixture verified only; 10 hybrid channels RAW, no confirmed scaling. New sampling speed not measured on vehicle.",
+    "displayPageSize": 8,
+    "displayRefreshHz": 4,
+    "staleAfterMs": 2000,
+    "adjustments": "MHD 5.44 captured commands and ROM-specific RAM readback; changes sent only on button press",
+    "design": "Logger: square buttons; edge-to-edge 4-column real graph tiles; 1836x656 viewport fills ID7 area above 64 px bar.",
+    "logTransfer": "Local HTTP on wlan_bridge:8768 with 10-minute random link; 45e-logger-share helper required; no cloud uploads",
+    "historyWindowMs": 300000,
+    "historySource": "DME receipt times; supplementary channels retain individual receipt times, no synthetic samples",
+    "liveChart": "Mirrors the current gauge tile page: same 8 channels, order and page retained on mode switch; shared receipt-time axis; per-source-unit ranges, RPM right axis; 30/60/180/300 seconds; gaps preserved; no synthetic points."
+  },
+  "theme": "ember"
+}

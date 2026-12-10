@@ -1,0 +1,11 @@
+[Unit]
+Description=45e Logger local download access
+
+[Socket]
+ListenStream=/dev/shm/45e-logger-share/control.sock
+DirectoryMode=0755
+SocketMode=0660
+SocketGroup=tm_oap_app
+
+[Install]
+WantedBy=sockets.target

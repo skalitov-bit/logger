@@ -1,0 +1,72 @@
+'use strict';
+const fs=require('fs'),path=require('path');
+const {profile,decodeCycle}=require('./decoder');
+const {profile:catalog}=require('./channels');
+const {definitions}=require('./extended-channels');
+const {monotonicMs}=require('./mhd-transport');
+const quote=v=>'"'+String(v===null||v===undefined?'':v).replace(/"/g,'""')+'"';
+class SessionRecorder {
+    constructor(dir,options){this.dir=dir;this.options=options||{};this.active=false;this.rows=0;}
+    start(identity){
+        if(this.active)throw new Error('Recording already active');
+        this.ioError=null;
+        if(!fs.existsSync(this.dir))fs.mkdirSync(this.dir);
+        const total=fs.readdirSync(this.dir).reduce((n,f)=>{const s=fs.statSync(path.join(this.dir,f));return n+(s.isFile()?s.size:0);},0);
+        const totalLimit=this.options.totalLimit||180*1024*1024;
+        if(total>=totalLimit)throw new Error('Log storage full; copy/remove old logs');
+        this.limit=Math.min(this.options.sessionLimit||50*1024*1024,totalLimit-total);
+        this.base=path.join(this.dir,new Date().toISOString().replace(/[:.]/g,'-')+'-'+process.pid);
+        this.csv=this.base+'.csv';this.raw=this.base+'.raw.jsonl';this.meta=this.base+'.json';
+        this.metadata={schema:4,identity:Object.assign({},identity),profile,channels:catalog.channels,channelCount:catalog.channels.length,transport:'MGU InternalTasu + passive SOME/IP',mode:'22f300f302 + discovered DIDs',
+          startedUtc:new Date().toISOString(),timestampMeaning:'MGU receipt time; not ECU sample time',complete:false};
+        this.metadata.source=this.options.source||{type:'live',transport:'MGU InternalTasu'};
+        fs.writeFileSync(this.meta,JSON.stringify(this.metadata,null,2),{flag:'wx'});
+        this.csvFd=fs.openSync(this.csv,'wx',0o600);
+        try{this.rawFd=fs.openSync(this.raw,'wx',0o600);}catch(e){fs.closeSync(this.csvFd);throw e;}
+        this.bytes=0;this.rows=0;this.t0=monotonicMs();this.active=true;this.last=null;
+        this.metadata.extendedTiming='Each extension has its own received_ms, age_ms, status; CSV blank means missing/invalid/stale, not zero. RAW has no verified physical scaling.';
+        this.counts={};this.samplingModes={};
+        fs.writeFileSync(this.meta,JSON.stringify(this.metadata,null,2));
+        this.csvBuffer=['utc','elapsed_ms','received_ms','request_ms'].concat(catalog.channels.map(c=>c.name.replace(/\s*\([^)]*\)$/,'')+' ['+c.unit+']')).concat(definitions.reduce((a,c)=>a.concat([c.name+' received_ms',c.name+' age_ms',c.name+' status']),[])).concat(['VIN']).map(quote).join(',')+'\n';
+        this.rawBuffer='';this.flush();this.lastFlush=monotonicMs();
+    }
+    add(cycle,decoded){
+        if(!this.active)throw new Error('Recorder stopped');
+        const values=decoded||decodeCycle(cycle.f300.uds,cycle.f302.uds).concat(cycle.extraValues||[]);
+        const extra=cycle.extraValues||[];
+        const t=monotonicMs();
+        const row=[new Date().toISOString(),(t-this.t0).toFixed(3),cycle.f302.receivedMs.toFixed(3),
+          cycle.f300.requestMs.toFixed(3)].concat(catalog.channels.map((c,i)=>values[i]&&Number.isFinite(values[i].value)?values[i].value:null)).concat(definitions.reduce((a,c,i)=>{const v=extra[i];return a.concat(v?[v.receivedMs,v.ageMs,v.status]:[null,null,'unavailable']);},[]));
+        extra.forEach(v=>{const s=this.counts[v.index]||(this.counts[v.index]={uniqueSamples:0,validRows:0,firstMs:null,lastMs:null});if(v.status==='valid'){s.validRows++;if(s.lastMs!==v.receivedMs){s.uniqueSamples++;if(s.firstMs===null)s.firstMs=v.receivedMs;s.lastMs=v.receivedMs;}}});
+        this.samplingModes[cycle.minimumCycleMs||100]=true;
+        if(cycle.extendedStatus)this.metadata.extendedSupport=cycle.extendedStatus;
+        if(cycle.extensionWarning)this.metadata.extensionWarning=cycle.extensionWarning;
+        const raw=JSON.stringify({row:this.rows,combined:!!cycle.combined,f300Ms:cycle.f300.receivedMs,
+          f302Ms:cycle.f302.receivedMs,f300:cycle.f300.uds.toString('hex'),f302:cycle.f302.uds.toString('hex'),combinedUds:cycle.combinedUds,extra,minimumCycleMs:cycle.minimumCycleMs})+'\n';
+        const csv=row.concat([this.metadata.identity.vin||'']).map(quote).join(',')+'\n';
+        if(this.bytes+Buffer.byteLength(this.csvBuffer+this.rawBuffer+csv+raw)>this.limit)throw new Error('Log size limit reached');
+        this.csvBuffer+=csv;this.rawBuffer+=raw;this.rows++;this.last=values;
+        if(t-this.lastFlush>=1000){this.flush();this.lastFlush=t;}
+        return values;
+    }
+    write(fd,text){const b=Buffer.from(text);let offset=0;while(offset<b.length){const n=fs.writeSync(fd,b,offset,b.length-offset);if(!n)throw new Error('Disk write stalled');offset+=n;this.bytes+=n;}}
+    flush(){
+        if(!this.active)return;
+        // On any I/O failure recording stops; partial files are retained and
+        // complete=false is never replaced with a successful completion.
+        const csv=this.csvBuffer,raw=this.rawBuffer;this.csvBuffer='';this.rawBuffer='';
+        try{this.write(this.csvFd,csv);this.write(this.rawFd,raw);}catch(e){this.ioError=String(e);throw e;}
+    }
+    stop(reason){
+        if(!this.active)return;
+        let error=this.ioError;
+        try{if(!error)this.flush();fs.fsyncSync(this.csvFd);fs.fsyncSync(this.rawFd);}catch(e){error=String(e);}
+        for(const fd of [this.csvFd,this.rawFd])try{fs.closeSync(fd);}catch(e){error=String(e);}
+        this.active=false;const durationMs=monotonicMs()-this.t0;
+        Object.assign(this.metadata,{complete:!error,reason:String(error||reason||'manual'),rows:this.rows,
+          durationMs,rateHz:this.rows/(durationMs/1000),extendedSamples:this.counts,minimumCycleMsUsed:Object.keys(this.samplingModes).map(Number),stoppedUtc:new Date().toISOString()});
+        fs.writeFileSync(this.meta,JSON.stringify(this.metadata,null,2));
+        if(error)throw new Error(error);
+    }
+}
+module.exports={SessionRecorder};

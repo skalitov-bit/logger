@@ -1,0 +1,9 @@
+dist/
+evidence/
+test-data/
+emulator/demo-data/
+release-out/
+github-release/
+public-release/
+__pycache__/
+*.pyc
