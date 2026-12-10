@@ -91,10 +91,14 @@ class MhdTransport {
         const vinBytes=vinReply.uds.slice(3),vin=vinBytes.toString('utf8');
         if(vinBytes.length!==17||!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)||/^(.)\1{16}$/.test(vin))throw new Error('Invalid vehicle VIN response');
         const svk=await this.request(Buffer.from('22f101','hex'));
-        if(svk.uds.indexOf(Buffer.from('08'+profile.rom_prgid,'hex'))<0||
-           svk.uds.indexOf(Buffer.from('0d'+profile.calid,'hex'))<0)throw new Error('DME software mismatch');
+        const profileMatched=svk.uds.indexOf(Buffer.from('08'+profile.rom_prgid,'hex'))>=0&&
+           svk.uds.indexOf(Buffer.from('0d'+profile.calid,'hex'))>=0;
         this.identified=true;
-        return {vin,vinSource:'DME UDS 22F190 via MGU InternalTasu',prgid:profile.rom_prgid,calid:profile.calid,svk:svk.uds.toString('hex')};
+        return {vin,vinSource:'DME UDS 22F190 via MGU InternalTasu',
+            prgid:profileMatched?profile.rom_prgid:null,calid:profileMatched?profile.calid:null,
+            profilePrgid:profile.rom_prgid,profileCalid:profile.calid,profileMatched,
+            compatibilityWarning:profileMatched?null:'Unverified DME software / test profile',
+            svk:svk.uds.toString('hex')};
     }
     async configure() {
         if(!this.identified)throw new Error('Identify ROM first');

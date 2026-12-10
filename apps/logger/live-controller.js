@@ -29,7 +29,7 @@ class LiveController {
                 try{await d.configure();}
                 catch(e){
                     if(!e.optionalProbeFailure||token!==this.epoch)throw e;
-                    // A timed-out diagnostic cannot be reused. Fresh, ROM-gated base-only
+                    // A timed-out diagnostic cannot be reused. Fresh base-only
                     // transport keeps unsupported extra probes from blocking the proven logger.
                     this.extensionWarning=e.message;await d.close();
                     if(token!==this.epoch)throw new Error('Cancelled');
@@ -117,7 +117,7 @@ class LiveController {
     status(){
         if(!this.running)return this.state;
         const state=this.fresh()?'LIVE '+this.rate().toFixed(1)+' Hz':this.latest?'STALE - waiting for DME':'Waiting for first sample';
-        return state+(this.rec.active?' | REC '+this.rec.rows:' | recording off')+(this.recordError?' | '+this.recordError:'');
+        return state+(this.identity&&this.identity.profileMatched===false?' | UNVERIFIED DME':'')+(this.rec.active?' | REC '+this.rec.rows:' | recording off')+(this.recordError?' | '+this.recordError:'');
     }
 }
 module.exports={LiveController};

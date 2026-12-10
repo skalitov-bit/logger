@@ -33,6 +33,7 @@ function value(c,v){
 function duration(ms){const n=Math.max(0,Math.floor(ms/1000));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
 function connection(ctl){
  if(ctl.connecting)return {text:'Connecting',detail:'Reading engine data',tone:'pending'};
+ if(ctl.running&&ctl.identity&&ctl.identity.profileMatched===false)return {text:ctl.fresh()?'Live / unverified DME':'Unverified DME / waiting',detail:'Test profile: values and controls are not validated for this DME',tone:'pending'};
  if(ctl.fresh())return {text:'Live',detail:'Engine data connected',tone:'live'};
  if(ctl.running)return {text:'Waiting for data',detail:'Values hidden until a fresh response arrives',tone:'pending'};
  if(/^Error/.test(ctl.state))return {text:'Connection lost',detail:'Open Menu > Connection to reconnect',tone:'error'};

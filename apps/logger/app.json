@@ -2,7 +2,7 @@
   "id": "sergei_45e_logger",
   "title": "Logger",
   "description": "Full GPU interface, smooth live charts, 65 selectable channels and adaptive batched logging.",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "vendor": "Sergei",
   "loggingId": "O45L",
   "iconGlyph": "gauge",
@@ -779,7 +779,8 @@
     "logTransfer": "Local HTTP on wlan_bridge:8768 with 10-minute random link; 45e-logger-share helper required; no cloud uploads",
     "historyWindowMs": 300000,
     "historySource": "DME receipt times; supplementary channels retain individual receipt times, no synthetic samples",
-    "liveChart": "Mirrors the current gauge tile page: same 8 channels, order and page retained on mode switch; shared receipt-time axis; per-source-unit ranges, RPM right axis; 30/60/180/300 seconds; gaps preserved; no synthetic points."
+    "liveChart": "Mirrors the current gauge tile page: same 8 channels, order and page retained on mode switch; shared receipt-time axis; per-source-unit ranges, RPM right axis; 30/60/180/300 seconds; gaps preserved; no synthetic points.",
+    "compatibility": "Test mode: DME version mismatch does not block connection; fixed decoding profile, unverified status and raw SVK retained in reports."
   },
   "theme": "ember"
 }

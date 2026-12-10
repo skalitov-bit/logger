@@ -1,6 +1,7 @@
 'use strict';
 // Current-ROM protocol observed in MHD 5.44 on the owner's phone.
-// RAM addresses are ROM-specific and guarded by MhdTransport.identify/verifyMhd.
+// RAM addresses are profile-specific. Test builds allow a different ROM;
+// verifyMhd still checks the marker, but does not validate these addresses for it.
 const READS={map:'2324b00060fd0001',mapLimit:'2324b00060fb0001',flap:'2324b00060e50001',cooling:'2324b00060f30001'};
 const FLAPS=['OEM','Force Open','Force Closed'];
 function command(feature,value){
