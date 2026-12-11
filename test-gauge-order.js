@@ -1,0 +1,32 @@
+'use strict';
+const assert=require('assert'),fs=require('fs'),os=require('os'),path=require('path');
+const root=__dirname+'/dist/sergei_45e_logger/source/javascript';
+const {DisplayModel}=require(root+'/display-model'),{installGaugeOrder}=require(root+'/gauge-order');
+const {chartData}=require(root+'/live-chart');
+const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'logger-order-')),'display.json');
+const m=new DisplayModel(file),handlers={},states={},errors=[];let screen='VIEW',done=0;
+const ui={onClick:(id,fn)=>handlers[id]=fn,open:async s=>{screen=s;}};
+for(const key of ['text','enabled','checked'])ui[key]=async(id,value)=>{(states[id]||(states[id]={}))[key]=value;};
+installGaugeOrder(ui,m,async()=>{done++;screen='VIEW';},e=>errors.push(e));
+const click=id=>handlers[id]();
+(async()=>{
+ m.set([0,1,2,3,4,5,6,7,8,9]);m.toggleMixtureUnit();m.setMode('chart');
+ await click('VIEW_ORDER');assert.strictEqual(screen,'ORDER');assert(states.ORDER_0.checked);assert(!states.ORDER_EARLIER.enabled);
+ await click('ORDER_3');await click('ORDER_LATER');
+ assert.deepStrictEqual(m.selected,[0,1,2,4,3,5,6,7,8,9]);assert(states.ORDER_0.checked);assert(states.ORDER_0.text.startsWith('5.'));
+ for(let i=0;i<4;i++)await click('ORDER_LATER');
+ assert.strictEqual(m.selected[8],3);assert(states.ORDER_0.checked);assert(states.ORDER_0.text.startsWith('9.'));
+ await click('ORDER_LATER');assert(!states.ORDER_LATER.enabled);const atEnd=m.selected.slice();await click('ORDER_LATER');assert.deepStrictEqual(m.selected,atEnd);
+ for(let i=0;i<9;i++)await click('ORDER_EARLIER');assert.strictEqual(m.selected[0],3);assert(!states.ORDER_EARLIER.enabled);
+ assert.deepStrictEqual(m.selected.slice().sort((a,b)=>a-b),[0,1,2,3,4,5,6,7,8,9]);
+ const restored=new DisplayModel(file);assert.deepStrictEqual(restored.selected,m.selected);assert.strictEqual(restored.mixtureUnit,'afr');assert.strictEqual(restored.mode,'chart');
+ for(let p=0;p<m.pages();p++){m.page=p;assert.deepStrictEqual(chartData({ids:m.visible(),now:0}).lines.map(l=>l.id),m.visible());}
+ await click('ORDER_DONE');assert.strictEqual(screen,'VIEW');assert.strictEqual(done,1);
+ m.set([9]);await click('VIEW_ORDER');assert(!states.ORDER_EARLIER.enabled&&!states.ORDER_LATER.enabled);assert(!states.ORDER_NEXT.enabled&&!states.ORDER_PREV.enabled);
+ m.set([]);await click('VIEW_ORDER');assert(!states.ORDER_0.enabled);assert(!states.ORDER_EARLIER.enabled&&!states.ORDER_LATER.enabled);await click('ORDER_LATER');assert.deepStrictEqual(m.selected,[]);
+ m.set(Array.from({length:65},(_,i)=>i));await click('VIEW_ORDER');for(let i=0;i<16;i++)await click('ORDER_NEXT');assert(states.ORDER_0.text.startsWith('65.'));assert(!states.ORDER_1.enabled);assert(!states.ORDER_NEXT.enabled);
+ await click('ORDER_0');await click('ORDER_EARLIER');assert.strictEqual(m.selected[63],64);assert(states.ORDER_3.checked);
+ const unchanged=m.selected.slice(),originalSet=m.set;m.set=()=>{throw Error('Storage unavailable');};await click('ORDER_EARLIER');assert.deepStrictEqual(m.selected,unchanged);assert.strictEqual(errors.length,1);m.set=originalSet;
+ assert(!m.moveSelected(999,-1));assert(!m.moveSelected(0,.5));
+ console.log('PASS reorder UI actions, page crossings, first/last guards, empty/single/65 channels, persistence, units, chart order and failed-save preservation');
+})().catch(e=>{console.error(e);process.exit(1);});

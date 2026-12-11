@@ -2,7 +2,7 @@
   "id": "sergei_45e_logger",
   "title": "Logger",
   "description": "MGU ID7 logger with automatic DME software/profile detection, GPU gauges, live charts, CSV and QR. Exact MHD profile or DME8FF_R diagnostic fallback; experimental.",
-  "version": "0.13.0",
+  "version": "0.13.3",
   "vendor": "Sergei",
   "loggingId": "O45L",
   "iconGlyph": "gauge",
@@ -100,6 +100,11 @@
         ],
         [
           "button",
+          "MENU_UNITS",
+          "Lambda / AFR units: Lambda"
+        ],
+        [
+          "button",
           "MENU_VIEW",
           "Choose gauges"
         ],
@@ -142,6 +147,16 @@
           "text",
           "VIEW_HELP",
           "Check to add a set; uncheck to remove it. Sets share some gauges."
+        ],
+        [
+          "button",
+          "VIEW_UNITS",
+          "Lambda / AFR units: Lambda"
+        ],
+        [
+          "button",
+          "VIEW_ORDER",
+          "Reorder gauges"
         ],
         [
           "checkbox",
@@ -760,6 +775,76 @@
           "Back"
         ]
       ]
+    },
+    {
+      "name": "ORDER",
+      "kind": "menu",
+      "title": "Reorder gauges",
+      "items": [
+        [
+          "graphic",
+          "ORDER_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "ORDER_STATUS",
+          ""
+        ],
+        [
+          "text",
+          "ORDER_HELP",
+          "Select a tile, then move it earlier or later. Order runs left to right, then the next row."
+        ],
+        [
+          "checkbox",
+          "ORDER_0",
+          "-"
+        ],
+        [
+          "checkbox",
+          "ORDER_1",
+          "-"
+        ],
+        [
+          "checkbox",
+          "ORDER_2",
+          "-"
+        ],
+        [
+          "checkbox",
+          "ORDER_3",
+          "-"
+        ],
+        [
+          "button",
+          "ORDER_EARLIER",
+          "Move earlier"
+        ],
+        [
+          "button",
+          "ORDER_LATER",
+          "Move later"
+        ],
+        [
+          "button",
+          "ORDER_PREV",
+          "Previous"
+        ],
+        [
+          "button",
+          "ORDER_NEXT",
+          "Next"
+        ],
+        [
+          "button",
+          "ORDER_DONE",
+          "Done / Choose gauges"
+        ]
+      ],
+      "parent": "VIEW",
+      "banner": "ORDER_BANNER",
+      "header": false
     }
   ],
   "settings": [],
@@ -776,7 +861,7 @@
     "staleAfterMs": 2000,
     "adjustments": "MHD 5.44 captured commands and ROM-specific RAM readback; changes sent only on button press",
     "design": "Logger: square buttons; edge-to-edge 4-column real graph tiles; 1836x656 viewport fills ID7 area above 64 px bar.",
-    "logTransfer": "Local HTTP on wlan_bridge:8768 with 10-minute random link; 45e-logger-share helper required; no cloud uploads",
+    "logTransfer": "Local HTTP on phone hotspot Wi-Fi or wlan_bridge:8768 with 10-minute random link; 45e-logger-share helper required; no cloud uploads",
     "historyWindowMs": 300000,
     "historySource": "DME receipt times; supplementary channels retain individual receipt times, no synthetic samples",
     "liveChart": "Mirrors the current gauge tile page: same 8 channels, order and page retained on mode switch; shared receipt-time axis; per-source-unit ranges, RPM right axis; 30/60/180/300 seconds; gaps preserved; no synthetic points.",

@@ -5,6 +5,7 @@ const {MhdTransport,monotonicMs}=require('./mhd-transport');
 const {SessionRecorder}=require('./session-recorder');
 const {LiveController}=require('./live-controller');
 const {DisplayModel}=require('./display-model');
+const {installGaugeOrder}=require('./gauge-order');
 const {FuelLabels,PRESETS:FUEL_PRESETS}=require('./fuel-labels');
 const {profile}=require('./channels');
 const {ExtendedSignals}=require('./extended-channels');
@@ -56,7 +57,7 @@ mgu.run({async start(ctx){
   const viewport=ctx.spec.screens.find(s=>s.name==='MAIN').viewport;
   const draw=model.mode==='chart'?drawLiveChart:drawDashboard;
   const cv=draw(ctx.canvas(viewport.w,viewport.h),{connection:ctx.telemetryLabel?ctx.telemetryLabel():P.connection(ctl),recording:rec.active,elapsed:P.duration(elapsed()),
-   ids:model.visible(),values:ctl.latest,fresh:ctl.fresh(),history:ctl.history,now:monotonicMs(),page:model.page,pages:model.pages(),notice:activeNotice,windowMs:model.windowMs});
+   ids:model.visible(),values:ctl.latest,fresh:ctl.fresh(),history:ctl.history,now:monotonicMs(),page:model.page,pages:model.pages(),notice:activeNotice,windowMs:model.windowMs,mixtureUnit:model.mixtureUnit});
   await Promise.all([ctx.ui.image('DASH_GFX',cv),text('DASH_REC',recordBusy?'Wait...':rec.active?'Stop':'Record'),
    text('DASH_VIEW',model.mode==='chart'?'Gauge tiles':'Live chart'),
    enabled('DASH_REC',!recordBusy),enabled('DASH_PAGE',model.pages()>1)]);
@@ -72,8 +73,10 @@ mgu.run({async start(ctx){
   text('MENU_STATUS',(ctx.telemetryLabel?ctx.telemetryLabel():P.connection(ctl)).text+' / '+(rec.active?'Recording '+P.duration(elapsed()):'Recording off')),
   text('MENU_DASH','Gauge tiles'+(model.mode==='tiles'?' [active]':'')),
   text('MENU_CHART','Live chart'+(model.mode==='chart'?' [active]':'')),
-  text('MENU_WINDOW','Chart window / '+model.windowMs/1000+' s')]);}
+  text('MENU_UNITS',mixtureLabel()),text('MENU_WINDOW','Chart window / '+model.windowMs/1000+' s')]);}
+ function mixtureLabel(){return 'Lambda / AFR units: '+(model.mixtureUnit==='afr'?'AFR (MHD)':'Lambda');}
  async function renderView(){
+  await text('VIEW_UNITS',mixtureLabel());
   await text('VIEW_STATUS',model.selected.length+' gauges selected / '+model.pages()+' pages / '+model.pageSize()+' per '+(model.mode==='chart'?'chart':'screen'));
   const first=model.selected.slice(0,model.pageSize()).map(id=>P.NAMES[id]);
   await text('VIEW_SELECTION',first.length?'First page: '+first.join(', ')+(model.selected.length>first.length?' / +'+(model.selected.length-first.length)+' on next pages':''):'No gauges selected. Check a set or choose individual channels.');
@@ -170,9 +173,12 @@ mgu.run({async start(ctx){
  ctx.ui.onClick('DASH_VIEW',safe(async()=>{model.setMode(model.mode==='chart'?'tiles':'chart');lastPaint=0;await renderDashboard();}));ctx.ui.onClick('DASH_MENU',open('MENU',renderMenu));
  ctx.ui.onClick('MENU_DASH',safe(async()=>{model.setMode('tiles');await dashboard();}));ctx.ui.onClick('MENU_VIEW',open('VIEW',renderView));
  ctx.ui.onClick('MENU_CHART',safe(async()=>{model.setMode('chart');await dashboard();}));
+ ctx.ui.onClick('MENU_UNITS',safe(async()=>{model.toggleMixtureUnit();lastPaint=0;await renderMenu();}));
+ ctx.ui.onClick('VIEW_UNITS',safe(async()=>{model.toggleMixtureUnit();lastPaint=0;await renderView();}));
  ctx.ui.onClick('MENU_WINDOW',safe(async()=>{model.cycleWindow();await renderMenu();}));
  ctx.ui.onClick('MENU_ADJ',safe(()=>openAdjust('ADJUST')));ctx.ui.onClick('MENU_SESSION',open('SESSION',renderSession));ctx.ui.onClick('MENU_CONNECTION',open('CONNECTION',renderConnection));
  for(let i=0;i<P.PRESETS.length;i++)ctx.ui.onClick('PRESET_'+i,safe(async()=>{model.toggleSet(P.PRESETS[i].ids);model.page=0;await renderView();}));
+ installGaugeOrder(ctx.ui,model,async()=>{await ctx.ui.open('VIEW');await renderView();},failure);
  ctx.ui.onClick('VIEW_CUSTOM',open('GROUPS',renderGroups));ctx.ui.onClick('VIEW_BACK',safe(dashboard));
  ctx.ui.onClick('VIEW_CLEAR',safe(async()=>{model.set([]);await renderView();}));
  for(let i=0;i<P.GROUPS.length;i++)ctx.ui.onClick('GROUP_'+i,safe(async()=>{model.setGroup(i);await ctx.ui.open('CHANNELS');await renderPicker();}));

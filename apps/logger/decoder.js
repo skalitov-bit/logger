@@ -52,4 +52,4 @@ function setupSequence(prgid, calid, selected) {
     // remain the caller's responsibility. Do not replay the full ENET startup.
     return ['2c03f300', '2c03f302'].concat(profile.define_requests.map(x => x.uds_request)).map(x => Buffer.from(x, 'hex'));
 }
-module.exports = {profile, decodeCycle, dataFromReply, setupSequence};
+module.exports = {profile, decodeCycle, dataFromReply, setupSequence, roundEven};

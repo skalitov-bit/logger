@@ -52,7 +52,7 @@ function drawDashboard(cv,vm){
   fit(cv,P.NAMES[c.index],x+18,y+34,25,C.muted,w-56,{font:'bold'});
   const sample=vm.values&&vm.values[c.index];
   const fresh=vm.fresh&&sample&&Number.isFinite(sample.value)&&(c.index<47||Number.isFinite(sample.receivedMs)&&now-sample.receivedMs<=c.maxAgeMs);
-  const d=P.value(c,fresh?vm.values[c.index].value:NaN);
+  const d=P.value(c,fresh?vm.values[c.index].value:NaN,vm.mixtureUnit);
   const unitWidth=cv.textWidth(d.unit,24);
   fit(cv,d.number,x+18,y+108,70,fresh?C.text:C.muted,w-54-unitWidth,{font:'num'});
   cv.text(d.unit,x+w-18,y+104,24,C.muted,{align:'right'});
@@ -62,7 +62,7 @@ function drawDashboard(cv,vm){
   const color=fresh?C.accent:C.stale;
   for(const seg of t.segments){if(seg.length>1)cv.polyline(seg,2.2,color);else cv.circle(seg[0][0],seg[0][1],2.5,color);}
   if(t.min===null)cv.text('Waiting for data',x+w/2,graph.y+graph.h/2+8,22,C.muted,{align:'center'});
-  const low=t.min===null?'--':P.value(c,t.min).number,high=t.max===null?'--':P.value(c,t.max).number;
+  const low=t.min===null?'--':P.value(c,t.min,vm.mixtureUnit).number,high=t.max===null?'--':P.value(c,t.max,vm.mixtureUnit).number;
   fit(cv,'min '+low,x+18,y+h-15,21,C.muted,w/2-26);
   fit(cv,'max '+high,x+w/2+8,y+h-15,21,C.muted,w/2-26);
  }

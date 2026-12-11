@@ -17,16 +17,16 @@ function drawShare(cv,s){
  if(ready){
   const qrSide=448,freeLeft=Math.round(cv.w*.54),freeRight=cv.w-32;
   qr(cv,s.url,Math.round((freeLeft+freeRight-qrSide)/2),Math.round((cv.h-qrSide)/2),qrSide);
-  cv.text('1',34,137,32,blue,{font:'bold'});cv.text(s.demo?'Preview on this computer':'Connect phone to the car Wi-Fi',85,137,32,white);
+  cv.text('1',34,137,32,blue,{font:'bold'});cv.text(s.demo?'Preview on this computer':s.networkMode==='phone'?'Keep your phone hotspot on':'Connect phone to the car Wi-Fi',85,137,32,white);
   cv.text('2',34,213,32,blue,{font:'bold'});cv.text('Scan this QR with your camera',85,213,32,white);
   cv.text('3',34,289,32,blue,{font:'bold'});cv.text('Choose a recording and download CSV',85,289,32,white);
   const seconds=Math.ceil(s.remaining/1000);const time=Math.floor(seconds/60)+':'+('0'+seconds%60).slice(-2);
   cv.text(s.count+' saved  /  Expires in '+time,32,376,28,blue);
   cv.text(s.downloads?'Files sent: '+s.downloads+' - check phone Downloads':'Keep this screen open until the download finishes',32,427,26,muted);
-  cv.text(s.demo?'DEMO / loopback only / no vehicle data':s.url.split('/').slice(0,3).join('/')+' / Local Wi-Fi only',32,484,24,muted);
+  cv.text(s.demo?'DEMO / loopback only / no vehicle data':s.url.split('/').slice(0,3).join('/')+(s.networkMode==='phone'?' / Phone hotspot':' / Car Wi-Fi'),32,484,24,muted);
  }else{
   const messages={starting:['Preparing download...','Please wait'],empty:['No saved recordings yet','Record a log and press Stop, then open this page again'],
-   wifi:['Turn on the car Wi-Fi hotspot','Connect your phone to it, then press New QR'],expired:['The download link has expired','Press New QR to start another 10-minute session'],
+   wifi:['Connect MGU to your phone hotspot','Use the Store Wi-Fi connection, then press New QR'],expired:['The download link has expired','Press New QR to start another 10-minute session'],
    closed:['Sharing is off','Press New QR to share your saved recordings'],port:['Download service is busy','Close the other sharing session and press New QR'],
    error:['Download service unavailable','Check that Logger Log Transfer is installed in MGU Store']};
   const m=messages[s.status]||messages.error;

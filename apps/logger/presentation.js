@@ -1,6 +1,7 @@
 'use strict';
+const {roundEven}=require('./decoder');
 // Labels are deliberately short ASCII for the native ID7 text transport.
-const NAMES=['Ambient pressure','Accelerator','Boost','Manifold boost','Boost deviation','Boost target','Exhaust temperature','Gear','Intake temperature','Mixture','Engine load','Requested load','Air flow','Fuel rail pressure','Wastegate position','Engine speed','Fuel trim','Throttle angle',
+const NAMES=['Ambient pressure','Accelerator','Boost','Manifold boost','Boost deviation','Boost target','Exhaust temperature','Gear','Intake temperature','Lambda / AFR','Engine load','Requested load','Air flow','Fuel rail pressure','Wastegate position','Engine speed','Fuel trim','Throttle angle',
  'Ignition cyl. 1','Ignition cyl. 2','Ignition cyl. 3','Ignition cyl. 4','Ignition cyl. 5','Ignition cyl. 6','Clutch torque','Wastegate duty','Boost multiplier','Boost target RAM','Compressor correction','Compressor base',
  'Timing correction 1','Timing correction 2','Timing correction 3','Timing correction 4','Timing correction 5','Timing correction 6','Engine load RAM','Requested air flow','Air flow (wastegate)','RF limit index','Knock adaptation','Torque limit flags','Torque limit index','Wastegate distribution','Wastegate D term','Wastegate I term','Wastegate P term'];
 const GROUPS=[
@@ -19,11 +20,14 @@ GROUPS.push({name:'Tuning targets & temperatures',ids:definitions.filter(c=>c.in
 GROUPS.push({name:'45e hybrid (RAW)',ids:definitions.filter(c=>c.index>=55).map(c=>c.index)});
 PRESETS.push({name:'Tuning targets',ids:[9,47,13,48,49,50,52,53]});
 PRESETS.push({name:'45e hybrid (RAW)',ids:[55,56,59,60,61,62,63,64]});
-function value(c,v){
+function value(c,v,mixtureUnit){
  let n=v,u=c.unit,d=2;
  if(u==='hPa'){n/=1000;u='bar';}
  if(['rpm','index','bitmask','Nm','raw'].includes(u))d=0;
- if(u==='lambda')d=3;
+ if(u==='lambda'){
+  if(mixtureUnit==='afr'){n=roundEven(Math.fround(Math.fround(v)*Math.fround(14.7)),2);u='AFR';d=2;}
+  else d=3;
+ }
  if(u==='raw')u='RAW';
  if(['C','degree','%','bar','g/s','kW','mm'].includes(c.unit))d=1;
  if(u==='degree')u='deg';

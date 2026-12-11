@@ -34,7 +34,7 @@ function drawLiveChart(cv,vm){
  data.lines.forEach((l,i)=>{
   const x=20+(i%6)*legendW,y=52+Math.floor(i/6)*78,p=vm.values&&vm.values[l.id];
   const fresh=vm.fresh&&p&&Number.isFinite(p.value)&&(l.id<47||Number.isFinite(p.receivedMs)&&data.now-p.receivedMs<=l.c.maxAgeMs);
-  const v=P.value(l.c,fresh?p.value:NaN),low=P.value(l.c,l.bounds[0]),high=P.value(l.c,l.bounds[1]);
+  const v=P.value(l.c,fresh?p.value:NaN,vm.mixtureUnit),low=P.value(l.c,l.bounds[0],vm.mixtureUnit),high=P.value(l.c,l.bounds[1],vm.mixtureUnit);
   cv.fillRect(x,y+5,16,3,l.color);
   cv.text(shorten(cv,P.NAMES[l.id],legendW-40,20),x+25,y+15,20,l.color,{font:'bold'});
   cv.text(v.number+' '+v.unit,x+25,y+42,24,fresh?C.text:C.muted,{font:'bold'});

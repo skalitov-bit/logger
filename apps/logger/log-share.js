@@ -1,11 +1,12 @@
 'use strict';
 // Node 8, no dependencies. Read-only local export of finalized logger files.
-const fs=require('fs'),path=require('path'),http=require('http'),net=require('net'),os=require('os'),crypto=require('crypto');
+const fs=require('fs'),path=require('path'),http=require('http'),net=require('net'),crypto=require('crypto');
 const {page}=require('./share-page');
 const PORT=8768,SOCKET='/dev/shm/45e-logger-share/control.sock',TTL=10*60*1000;
 const BASE=/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-\d+$/;
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function hotspot(){const a=(os.networkInterfaces().wlan_bridge||[]).find(x=>(x.family==='IPv4'||x.family===4)&&!x.internal);return a&&a.address||null;}
+const network=require('./share-network');
+function hotspot(){const n=network.selected();return n&&n.address||null;}
 function firewall(){
  return new Promise((resolve,reject)=>{
   const socket=net.connect(SOCKET);let settled=false,buf='';
@@ -44,18 +45,19 @@ function listLogs(rec){
 }
 class LogShare {
  constructor(rec,options){
-  this.rec=rec;this.o=options||{};this.getAddress=this.o.address||hotspot;this.port=this.o.port===undefined?PORT:this.o.port;
+  this.rec=rec;this.o=options||{};this.getNetwork=this.o.network||network.selected;this.getAddress=this.o.address||(()=>{const n=this.getNetwork();return n&&n.address||null;});this.port=this.o.port===undefined?PORT:this.o.port;
   this.openFirewall=this.o.firewall||firewall;this.server=null;this.lease=null;this.sockets=new Set();this.epoch=0;
   this.url=null;this.status='closed';this.until=0;this.downloads=0;this.lastFile='';this.busy=false;this.error='';
  }
  logs(){return listLogs(this.rec);}
  view(){let count=0;try{count=this.logs().length;}catch(e){this.error=e.message;}
-  return {url:this.url,status:this.status,count,remaining:Math.max(0,this.until-Date.now()),downloads:this.downloads,lastFile:this.lastFile,error:this.error,demo:!!this.o.demo};}
+  return {url:this.url,status:this.status,count,remaining:Math.max(0,this.until-Date.now()),downloads:this.downloads,lastFile:this.lastFile,networkMode:this.networkMode,iface:this.iface,error:this.error,demo:!!this.o.demo};}
  async start(){
   this.close();const epoch=this.epoch;this.busy=true;this.status='starting';this.error='';this.downloads=0;this.lastFile='';
   try{
    if(!this.logs().length){this.status='empty';return;}
-   const address=this.getAddress();if(!address){this.status='wifi';return;}
+   const selected=this.o.address?null:this.getNetwork();this.networkMode=selected&&selected.mode;this.iface=selected&&selected.iface;
+   const address=selected?selected.address:this.getAddress();if(!address){this.status='wifi';return;}
    const lease=await this.openFirewall();
    if(epoch!==this.epoch){if(lease)lease.destroy();return;}
    this.lease=lease;
