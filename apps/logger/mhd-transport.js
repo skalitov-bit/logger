@@ -70,7 +70,12 @@ class MhdTransport {
                 const adjustment=this.options.adjustments&&((q[0]===0x23&&h!==marker)||q[0]===0x2f);
                 const refused=error&&((optional&&[0x11,0x12,0x21,0x22,0x31,0x33,0x7e,0x7f].includes(error.nrc))||
                     (adjustment&&[0x11,0x12,0x21,0x22,0x31,0x33,0x7e,0x7f].includes(error.nrc)));
-                if(error){if(!refused){this.poisoned=true;this.configured=false;}reject(error);}else resolve(result);
+                if(error){
+                    error.udsRequest=h;
+                    // Bound display length: group definitions may contain many addresses.
+                    error.message+=' [DME 0x12 / UDS '+(h.length>32?h.slice(0,32)+'...':h)+']';
+                    if(!refused){this.poisoned=true;this.configured=false;}reject(error);
+                }else resolve(result);
             };
             this.pending={request:q,started:monotonicMs(),finish};
             timer=setTimeout(()=>finish(new Error('UDS timeout; reconnect required')),this.timeoutMs);

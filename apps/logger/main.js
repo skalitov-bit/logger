@@ -6,6 +6,9 @@ const {SessionRecorder}=require('./session-recorder');
 const {LiveController}=require('./live-controller');
 const {DisplayModel}=require('./display-model');
 const {installGaugeOrder}=require('./gauge-order');
+const {GaugeAlerts}=require('./gauge-alerts');
+const {AlertSound}=require('./alert-sound');
+const {installAlertEditor}=require('./alert-editor');
 const {screenState:fuelQualityScreen}=require('./fuel-quality');
 const {FuelLabels,PRESETS:FUEL_PRESETS}=require('./fuel-labels');
 const {profile}=require('./channels');
@@ -27,9 +30,13 @@ mgu.run({async start(ctx){
  const fuel=new FuelLabels(path.join(ctx.dataDir,'slot-fuel.json'));
  let fuelSlot=1,fuelDraft=null;
  const recorded=ctx.telemetrySource&&ctx.telemetrySource.type==='recorded';
+ const alerts=new GaugeAlerts(path.join(ctx.dataDir,'gauge-warnings.json'));
+ const sound=new AlertSound(ctx.signals);let soundTestUntil=0;
  const extra=new ExtendedSignals(recorded?null:ctx.signals,monotonicMs,ctx.log);
  let shuttingDown=false,promptReturn='MAIN';
  const ctl=new LiveController({recorder:rec,extendedSource:extra,minimumCycleMs:ctx.spec.config.minimumCycleMs,
+  onError:message=>ctx.log.warn(message),
+  onSample:()=>{try{checkWarnings();}catch(e){sound.update(false);ctx.log.warn('Gauge warning: '+e.message);}},
   onRecordingSaved:metadata=>{Promise.resolve().then(async()=>{
    if(shuttingDown||rec.active)return;
    promptReturn=gpuUi.screen;
@@ -54,11 +61,13 @@ mgu.run({async start(ctx){
   // The renderer clock moves time continuously. Telemetry and recording keep
   // their own cadence; no synthetic measurements are added between replies.
   if(!gpuUi.enabled()&&Date.now()-lastPaint<240)return;lastPaint=Date.now();
-  const activeNotice=Date.now()<noticeUntil?notice:ctl.recordError?P.friendlyError(ctl.recordError):'';
+  const warningIds=Object.keys(alerts.active);
+  const activeNotice=warningIds.length?'WARNING: '+warningIds.map(id=>P.NAMES[id]).join(', '):Date.now()<noticeUntil?notice:ctl.recordError?P.friendlyError(ctl.recordError):'';
   const viewport=ctx.spec.screens.find(s=>s.name==='MAIN').viewport;
   const draw=model.mode==='chart'?drawLiveChart:drawDashboard;
+  gpuUi.gaugeIds=model.mode==='tiles'?model.visible():null;
   const cv=draw(ctx.canvas(viewport.w,viewport.h),{connection:ctx.telemetryLabel?ctx.telemetryLabel():P.connection(ctl),recording:rec.active,elapsed:P.duration(elapsed()),
-   ids:model.visible(),values:ctl.latest,fresh:ctl.fresh(),history:ctl.history,now:monotonicMs(),page:model.page,pages:model.pages(),notice:activeNotice,windowMs:model.windowMs,mixtureUnit:model.mixtureUnit});
+   ids:model.visible(),values:ctl.latest,fresh:ctl.fresh(),history:ctl.history,now:monotonicMs(),page:model.page,pages:model.pages(),notice:activeNotice,windowMs:model.windowMs,mixtureUnit:model.mixtureUnit,showSet:gpuUi.enabled(),alerts});
   await Promise.all([ctx.ui.image('DASH_GFX',cv),text('DASH_REC',recordBusy?'Wait...':rec.active?'Stop':'Record'),
    text('DASH_VIEW',model.mode==='chart'?'Gauge tiles':'Live chart'),
    enabled('DASH_REC',!recordBusy),enabled('DASH_PAGE',model.pages()>1)]);
@@ -168,11 +177,24 @@ mgu.run({async start(ctx){
  async function renderConnection(){
   const s=P.connection(ctl);
   const ext=ctl.transport&&ctl.transport.extendedStatus;
-  const detail=ctl.running?Profiles.summary(ctl.identity)+' / '+ctl.rate().toFixed(1)+' cycles/s / '+(ext?Object.keys(ext).filter(k=>ext[k]==='supported').length:0)+' diagnostic DIDs available':s.detail;
-  await Promise.all([text('CONNECTION_STATUS',s.text),text('CONNECTION_DETAIL',detail),text('CONNECTION_RATE',ctl.minimumCycleMs===25?'Polling: fast (25 ms minimum)':'Polling: normal (100 ms minimum)'),text('CONNECTION_START',/^Error/.test(ctl.state)?'Reconnect':'Connect'),
+  const detail='Logger '+ctx.spec.version+' / '+(Profiles.summary(ctl.identity)||'DME profile not identified');
+  const did=ctl.identity&&ctl.identity.profileMode==='did';
+  const scan=did?' / Full scan: '+(ctl.diagnosticScanMs>0?(ctl.diagnosticScanMs/1000).toFixed(1)+' s':'measuring'):'';
+  const diagnostic=ctl.running?ctl.rate().toFixed(1)+(did?' display updates/s':' cycles/s')+scan+' / '+(ext?Object.keys(ext).filter(k=>ext[k]==='supported').length:0)+' diagnostic DIDs available / '+s.detail+(ctl.extensionWarning?' / Optional reads disabled: '+ctl.extensionWarning:''):s.detail;
+  await Promise.all([text('CONNECTION_STATUS',s.text),text('CONNECTION_DETAIL',detail),text('CONNECTION_DIAGNOSTIC',diagnostic),text('CONNECTION_RATE',ctl.minimumCycleMs===25?'Polling: fast (25 ms minimum)':'Polling: normal (100 ms minimum)'),text('CONNECTION_START',/^Error/.test(ctl.state)?'Reconnect':'Connect'),
    enabled('CONNECTION_START',!ctl.running&&!ctl.connecting),enabled('CONNECTION_STOP',ctl.running||!!ctl.connecting)]);
  }
  const open=(screen,render)=>safe(async()=>{await ctx.ui.open(screen);if(render)await render();});
+ const alertEditor=installAlertEditor(ctx,model,alerts,ctl,sound,{now:monotonicMs,dashboard,failure,recorded,
+  testing:()=>Date.now()<soundTestUntil,test:on=>{soundTestUntil=on?Date.now()+3000:0;if(!on)sound.update(false);}});
+ gpuUi.gaugeSet=id=>alertEditor.open(id,'MAIN');
+ function checkWarnings(){
+  alerts.update(ctl.latest,model.selected,monotonicMs(),ctl.lastReceived,ctl.fresh());
+  sound.update(!shuttingDown&&!recorded&&(alerts.audible()||Date.now()<soundTestUntil));
+ }
+ const warningTimer=setInterval(()=>{try{checkWarnings();}catch(e){sound.update(false);ctx.log.warn('Gauge warning: '+e.message);}},100);
+ if(warningTimer.unref)warningTimer.unref();
+ function stopWarnings(){clearInterval(warningTimer);soundTestUntil=0;alerts.reset();sound.close().catch(e=>ctx.log.warn('Sound shutdown: '+e.message));}
  ctx.ui.onClick('DASH_REC',safe(toggleRecord));
  ctx.ui.onClick('DASH_PAGE',safe(async()=>{model.move(1);lastPaint=0;await renderDashboard();}));
  ctx.ui.onClick('DASH_VIEW',safe(async()=>{model.setMode(model.mode==='chart'?'tiles':'chart');lastPaint=0;await renderDashboard();}));ctx.ui.onClick('DASH_MENU',open('MENU',renderMenu));
@@ -221,7 +243,7 @@ mgu.run({async start(ctx){
   if(ctl.running&&!adj.busy&&Date.now()-adj.lastRefresh>3000)await refreshAdjust();
   await renderAdjust(screen);
  }));
- ctx.ui.onVisible((name,on)=>{if(name==='SHARE'&&!on)share.close();if(on){Object.keys(cache).forEach(k=>delete cache[k]);lastPaint=0;
+ ctx.ui.onVisible((name,on)=>{if(name==='SHARE'&&!on)share.close();if(name==='ALERT'&&!on){soundTestUntil=0;sound.update(false);}if(on){Object.keys(cache).forEach(k=>delete cache[k]);lastPaint=0;
   const screen=ctx.spec.screens.find(s=>s.name===name);
   if(screen&&screen.banner&&!gpuUi.enabled()){
    const decorated=ctx.ui.backdrop&&ctx.ui.backdrop(name,menuBackdrop(ctx.canvas(1600,600)));
@@ -229,7 +251,7 @@ mgu.run({async start(ctx){
   }
   if(name==='MAIN'&&!autoAttempted)connect();}});
  if(ctx.ui.isVisible&&ctx.ui.isVisible('MAIN'))connect();
- ctx.app.on('shutdown',()=>{shuttingDown=true;share.close();return ctl.disconnect('application shutdown');});
+ ctx.app.on('shutdown',()=>{shuttingDown=true;stopWarnings();share.close();return ctl.disconnect('application shutdown');});
  process.on('exit',()=>{try{rec.stop('process exit');}catch(e){ctx.log.error(e);}});
- process.on('SIGTERM',()=>{shuttingDown=true;share.close();ctl.disconnect('SIGTERM').then(()=>process.exit(0),()=>process.exit(1));});
+ process.on('SIGTERM',()=>{shuttingDown=true;stopWarnings();share.close();ctl.disconnect('SIGTERM').then(()=>process.exit(0),()=>process.exit(1));});
 }}).catch(()=>process.exit(1));

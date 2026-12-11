@@ -18,14 +18,17 @@ class LiveController {
         if(this.connecting)return this.connecting;
         if(this.running)return this.identity;
         const token=++this.epoch;
-        this.extensionWarning=null;this.identity=null;this.fuelQuality=null;
+        this.extensionWarning=null;this.identity=null;this.fuelQuality=null;this.diagnosticScanMs=null;
         const task=(async()=>{
             if(this.transport)await this.transport.close();
             if(token!==this.epoch)throw new Error('Cancelled');
             let d=this.options.createTransport();this.transport=d;this.state='Checking VIN / ROM';
+            let phase='MGU transport';
             try{
                 await d.init();if(token!==this.epoch)throw new Error('Cancelled');
+                phase='DME identification';
                 let identity=await d.identify();if(token!==this.epoch)throw new Error('Cancelled');
+                this.identity=identity;phase='Configure logger';
                 try{await d.configure();}
                 catch(e){
                     if(!e.optionalProbeFailure||token!==this.epoch)throw e;
@@ -34,18 +37,22 @@ class LiveController {
                     this.extensionWarning=e.message;await d.close();
                     if(token!==this.epoch)throw new Error('Cancelled');
                     d=this.options.createTransport({extended:false});this.transport=d;
+                    phase='MGU transport (base only)';
                     await d.init();if(token!==this.epoch)throw new Error('Cancelled');
+                    phase='DME identification (base only)';
                     identity=await d.identify();if(token!==this.epoch)throw new Error('Cancelled');
+                    this.identity=identity;phase='Configure logger (base only)';
                     await d.configure();
                 }
                 if(token!==this.epoch)throw new Error('Cancelled');
+                phase='MGU signals';
                 if(this.options.extendedSource)await this.options.extendedSource.start();
                 if(token!==this.epoch)throw new Error('Cancelled');
                 identity.channelSupport=Object.assign({},d.extendedStatus||{});
                 this.identity=identity;this.running=true;this.state='Live';this.count=0;this.started=this.now();
                 this.latest=null;this.lastReceived=null;this.recordError='';this.history.clear();this.timings=[];
                 this.loop=this.poll(d,token);return identity;
-            }catch(e){if(token===this.epoch){this.state='Error: '+e.message;this.latest=null;}await d.close();if(this.options.extendedSource)await this.options.extendedSource.stop();throw e;}
+            }catch(e){if(token===this.epoch){this.state='Error: '+phase+' / '+e.message;this.latest=null;}await d.close();if(this.options.extendedSource)await this.options.extendedSource.stop();throw e;}
         })();
         this.connecting=task;
         try{return await task;}finally{if(this.connecting===task)this.connecting=null;}
@@ -63,6 +70,7 @@ class LiveController {
                 if(!this.running||token!==this.epoch)break;
                 this.latest=cycle.decoded||decodeCycle(cycle.f300.uds,cycle.f302.uds,d.selected&&d.selected.logging);
                 this.lastReceived=this.now();this.count++;
+                if(cycle.mode==='did')this.diagnosticScanMs=cycle.diagnosticScanMs;
                 const receivedMs=cycle.receivedMs===undefined?cycle.f302.receivedMs:cycle.receivedMs;
                 cycle.extraValues=this.options.extendedSource?this.options.extendedSource.snapshot(receivedMs,cycle.extra):[];
                 this.latest=this.latest.concat(cycle.extraValues);
@@ -72,6 +80,7 @@ class LiveController {
                 this.timings.push({at:this.lastReceived,requestMs:cycle.requestMs===undefined?cycle.f300.requestMs:cycle.requestMs});
                 while(this.timings.length>1&&this.timings[0].at<this.lastReceived-10000)this.timings.shift();
                 this.history.add(this.latest,this.lastReceived);
+                if(this.options.onSample)this.options.onSample();
                 if(this.rec.active){
                     try{this.rec.add(cycle,this.latest);}catch(e){this.recordError=e.message;this.stopRecording('storage error: '+e.message);}
                     if(this.recordDeadline!==null&&this.now()>=this.recordDeadline)this.stopRecording('recording time limit');
@@ -80,7 +89,9 @@ class LiveController {
             }
         }catch(e){
             if(this.job){this.job.reject(e);this.job=null;this.fuelQuality=null;}
-            if(token===this.epoch){this.running=false;this.state='Error: '+e.message;this.latest=null;this.lastReceived=null;this.stopRecording('transport error: '+e.message);try{await d.close();if(this.options.extendedSource)await this.options.extendedSource.stop();}catch(closeError){this.state+=' / '+closeError.message;}}
+            if(token===this.epoch){this.running=false;this.state='Error: Live polling / '+e.message;this.latest=null;this.lastReceived=null;this.stopRecording('transport error: '+e.message);try{await d.close();if(this.options.extendedSource)await this.options.extendedSource.stop();}catch(closeError){this.state+=' / '+closeError.message;}
+                if(this.options.onError){try{this.options.onError(this.state);}catch(ignore){/* Logging must not break cleanup. */}}
+            }
         }
     }
     async startRecording(durationMs){

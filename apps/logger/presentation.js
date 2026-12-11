@@ -37,13 +37,21 @@ function value(c,v,mixtureUnit){
  return {number:Number.isFinite(n)?n.toFixed(d):'--',unit:u};
 }
 function duration(ms){const n=Math.max(0,Math.floor(ms/1000));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
+function gaugeValue(c,s,now,live,mixtureUnit){
+ const age=s&&Number.isFinite(s.receivedMs)?now-s.receivedMs:null;
+ const fresh=!!(live&&s&&Number.isFinite(s.value)&&(age===null?c.index<47:age>=0&&age<=(c.maxAgeMs||2000)));
+ // Only diagnostic snapshots expose lastValue. It is a labelled display aid,
+ // never a live measurement, warning input or nonblank CSV sample.
+ const previous=!fresh&&live&&s&&Number.isFinite(s.lastValue)&&age!==null&&age>=0&&age<=10000;
+ return Object.assign(value(c,fresh?s.value:previous?s.lastValue:NaN,mixtureUnit),{fresh,ageLabel:previous?'Last '+(age/1000).toFixed(1)+' s ago':''});
+}
 function connection(ctl){
  if(ctl.connecting)return {text:'Connecting',detail:'Reading engine data',tone:'pending'};
  if(ctl.running&&ctl.identity&&ctl.identity.profileMode==='passive')return {text:'MGU signals only',detail:'No matching DME profile / engine channels unavailable',tone:'pending'};
- if(ctl.running&&ctl.identity&&ctl.identity.profileMode==='did')return {text:ctl.fresh()?'Live / '+ctl.identity.sgbd:'Waiting for diagnostic data',detail:'Family diagnostic profile / vehicle validation pending',tone:'pending'};
+ if(ctl.running&&ctl.identity&&ctl.identity.profileMode==='did')return {text:ctl.fresh()?(ctl.diagnosticScanMs>2000?'Live / slow scan':'Live / '+ctl.identity.sgbd):'Waiting for diagnostic data',detail:'Family diagnostic profile / each channel has its own sample time',tone:'pending'};
  if(ctl.fresh())return {text:'Live',detail:'Engine data connected',tone:'live'};
  if(ctl.running)return {text:'Waiting for data',detail:'Values hidden until a fresh response arrives',tone:'pending'};
- if(/^Error/.test(ctl.state))return {text:'Connection lost',detail:'Open Menu > Connection to reconnect',tone:'error'};
+ if(/^Error/.test(ctl.state))return {text:'Connection lost',detail:ctl.state,tone:'error'};
  return {text:'Disconnected',detail:'Open Menu > Connection to start',tone:'muted'};
 }
 function friendlyError(message){
@@ -64,4 +72,4 @@ function outcome(note){
  if(/Already/.test(note))return 'Already active';
  return friendlyError(note);
 }
-module.exports={NAMES,GROUPS,PRESETS,FLAPS,value,duration,connection,friendlyError,outcome};
+module.exports={NAMES,GROUPS,PRESETS,FLAPS,value,gaugeValue,duration,connection,friendlyError,outcome};

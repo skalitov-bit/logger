@@ -23,6 +23,7 @@ class SessionRecorder {
         this.metadata={schema:6,identity:JSON.parse(JSON.stringify(identity)),profile:JSON.parse(JSON.stringify(selected.logging||selected)),profileId:selected.id,channels:catalog.channels,channelCount:catalog.channels.length,transport:'MGU InternalTasu + passive SOME/IP',mode:selected.mode,
           startedUtc:new Date().toISOString(),timestampMeaning:'MGU receipt time; not ECU sample time',complete:false};
         this.metadata.source=this.options.source||{type:'live',transport:'MGU InternalTasu'};
+        if(selected.mode==='did')this.metadata.diagnosticTiming='Rows are partial scan snapshots, not simultaneous samples. Use RAW channelReceipts and diagnosticReplies for individual channel timing. Row rate is not per-channel sample rate.';
         fs.writeFileSync(this.meta,JSON.stringify(this.metadata,null,2),{flag:'wx'});
         this.csvFd=fs.openSync(this.csv,'wx',0o600);
         try{this.rawFd=fs.openSync(this.raw,'wx',0o600);}catch(e){fs.closeSync(this.csvFd);throw e;}
@@ -47,6 +48,7 @@ class SessionRecorder {
         if(cycle.fuelQuality)this.metadata.fuelQuality=cycle.fuelQuality;
         if(cycle.extendedStatus)this.metadata.extendedSupport=cycle.extendedStatus;
         if(cycle.extensionWarning)this.metadata.extensionWarning=cycle.extensionWarning;
+        if(cycle.mode==='did')this.metadata.diagnosticScanMs=cycle.diagnosticScanMs;
         const raw=JSON.stringify({row:this.rows,mode:cycle.mode||'mhd',receivedMs,combined:!!cycle.combined,f300Ms:cycle.f300&&cycle.f300.receivedMs,
           f302Ms:cycle.f302&&cycle.f302.receivedMs,f300:cycle.f300&&cycle.f300.uds.toString('hex'),f302:cycle.f302&&cycle.f302.uds.toString('hex'),combinedUds:cycle.combinedUds,diagnosticReplies:cycle.diagnosticReplies,fuelQuality:cycle.fuelQuality,fuelQualityReplies:cycle.fuelQualityReplies,channelReceipts:values.slice(0,47).map(v=>Number.isFinite(v.receivedMs)?v.receivedMs:null),extra,minimumCycleMs:cycle.minimumCycleMs})+'\n';
         const csv=row.concat([this.metadata.identity.vin||'']).map(quote).join(',')+'\n';

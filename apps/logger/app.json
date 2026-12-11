@@ -2,7 +2,7 @@
   "id": "sergei_45e_logger",
   "title": "Logger",
   "description": "MGU ID7 logger with automatic DME software/profile detection, GPU gauges, live charts, CSV and QR. Exact MHD profile or DME8FF_R diagnostic fallback; experimental.",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "vendor": "Sergei",
   "loggingId": "O45L",
   "iconGlyph": "gauge",
@@ -33,6 +33,17 @@
     },
     "de.bmw.infotainment.vehicle.Vehicle2": {
       "highVoltageStorageInfoToExternal": "s"
+    },
+    "de.bmw.infotainment.gp.gongplayer.IGPCommand": {
+      "_instances": "1",
+      "_methods": [
+        "requestGong",
+        "stopGong"
+      ],
+      "_broadcasts": [
+        "gongStatusChangeAndConfirmation",
+        "reportGongAvailability"
+      ]
     }
   },
   "screens": [
@@ -66,7 +77,8 @@
         "y": 0,
         "w": 1836,
         "h": 656
-      }
+      },
+      "gaugeSettings": true
     },
     {
       "name": "MENU",
@@ -127,6 +139,11 @@
           "button",
           "MENU_CONNECTION",
           "Connection"
+        ],
+        [
+          "button",
+          "MENU_ALERTS",
+          "Gauge warnings"
         ]
       ],
       "parent": "MAIN",
@@ -710,6 +727,11 @@
           ""
         ],
         [
+          "text3",
+          "CONNECTION_DIAGNOSTIC",
+          ""
+        ],
+        [
           "button",
           "CONNECTION_RATE",
           "Polling: fast (25 ms minimum)"
@@ -928,6 +950,166 @@
           "button",
           "QUALITY_BACK",
           "Back"
+        ]
+      ]
+    },
+    {
+      "name": "WARNINGS",
+      "kind": "menu",
+      "title": "Gauge warnings",
+      "parent": "MENU",
+      "banner": "WARNINGS_BANNER",
+      "header": false,
+      "items": [
+        [
+          "graphic",
+          "WARNINGS_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "WARNINGS_INFO",
+          "Choose a selected gauge to configure its warning."
+        ],
+        [
+          "button",
+          "WARNING_PICK_0",
+          "Gauge 1"
+        ],
+        [
+          "button",
+          "WARNING_PICK_1",
+          "Gauge 2"
+        ],
+        [
+          "button",
+          "WARNING_PICK_2",
+          "Gauge 3"
+        ],
+        [
+          "button",
+          "WARNING_PICK_3",
+          "Gauge 4"
+        ],
+        [
+          "button",
+          "WARNING_PICK_4",
+          "Gauge 5"
+        ],
+        [
+          "button",
+          "WARNING_PICK_5",
+          "Gauge 6"
+        ],
+        [
+          "button",
+          "WARNING_PICK_6",
+          "Gauge 7"
+        ],
+        [
+          "button",
+          "WARNING_PICK_7",
+          "Gauge 8"
+        ],
+        [
+          "button",
+          "WARNINGS_PAGE",
+          "Next gauges"
+        ],
+        [
+          "button",
+          "WARNINGS_BACK",
+          "Back"
+        ]
+      ]
+    },
+    {
+      "name": "ALERT",
+      "kind": "menu",
+      "title": "Gauge warning",
+      "parent": "MAIN",
+      "banner": "ALERT_BANNER",
+      "header": false,
+      "items": [
+        [
+          "graphic",
+          "ALERT_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "ALERT_CHANNEL",
+          "Gauge"
+        ],
+        [
+          "text",
+          "ALERT_CURRENT",
+          "Current: --"
+        ],
+        [
+          "checkbox",
+          "ALERT_ENABLED",
+          "Warning enabled"
+        ],
+        [
+          "button",
+          "ALERT_DIRECTION",
+          "At or above"
+        ],
+        [
+          "text",
+          "ALERT_VALUE",
+          "Threshold: --"
+        ],
+        [
+          "button",
+          "ALERT_MINUS",
+          "-"
+        ],
+        [
+          "button",
+          "ALERT_PLUS",
+          "+"
+        ],
+        [
+          "button",
+          "ALERT_STEP",
+          "Adjustment step"
+        ],
+        [
+          "button",
+          "ALERT_HYST",
+          "Reset margin"
+        ],
+        [
+          "text3",
+          "ALERT_HELP",
+          "Repeats while the threshold is exceeded. Reset margin prevents repeated on/off at the boundary. All selected gauges are monitored, including other pages."
+        ],
+        [
+          "text3",
+          "ALERT_AUDIO",
+          "Sound not tested on MGU"
+        ],
+        [
+          "button",
+          "ALERT_TEST",
+          "Test sound / 3 s"
+        ],
+        [
+          "button",
+          "ALERT_MUTE",
+          "Silence until normal"
+        ],
+        [
+          "button",
+          "ALERT_SAVE",
+          "Save warning"
+        ],
+        [
+          "button",
+          "ALERT_BACK",
+          "Cancel"
         ]
       ]
     }

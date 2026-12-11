@@ -1,3 +1,14 @@
+Logger 0.14.1 — экспериментальные звуковые предупреждения
+
+Штатный интерфейс de.bmw.infotainment.gp.gongplayer.IGPCommand,
+instance 1, serviceId 45096, из сохранённого каталога конкретного MGU:
+requestGong / stopGong; события gongStatusChangeAndConfirmation и reportGongAvailability.
+GongDuration SINGLE=0, GongType SAMPLE_GONG=16. Период запросов 1500 мс.
+Logger использует identifier 76, циклический handle 1..254, location/distance/angle=0.
+Эти параметры маршрутизации и слышимость не проверены на автомобиле.
+INTERMITTENT и requestGong_sync не используются. Драйвер не меняет AudioManager,
+медиаплеер, выбор набора гонгов или глобальную громкость.
+
 Logger 0.14.0 — качество топлива (проверено по исходникам 2026-12-11)
 
 Источники:
