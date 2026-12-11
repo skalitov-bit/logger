@@ -57,7 +57,7 @@ with zipfile.ZipFile(out / f'Logger-source-{version}.zip', 'w', zipfile.ZIP_DEFL
         for file in sorted((root / folder).rglob('*')):
             if file.is_file() and '__pycache__' not in file.parts:
                 archive.write(file, file.relative_to(root).as_posix())
-    for name in ('README.md', 'LICENSE', 'RELEASE-NOTES.md', 'CHANNEL-SOURCES.txt', 'check-package.js', 'test-vin.js', 'test-profiles.js', 'test-gauge-order.js', 'test-mixture-units.js', 'test-share-network.js', 'test-share.js', 'test-fuel-labels.js', 'test-gpu-interface.js', 'package_release.py', '.gitignore'):
+    for name in ('README.md', 'LICENSE', 'RELEASE-NOTES.md', 'CHANNEL-SOURCES.txt', 'check-package.js', 'test-vin.js', 'test-profiles.js', 'test-fuel-quality.js', 'test-gauge-order.js', 'test-mixture-units.js', 'test-share-network.js', 'test-share.js', 'test-fuel-labels.js', 'test-gpu-interface.js', 'package_release.py', '.gitignore'):
         archive.write(root / name, name)
 
 for name in (f'{spec["id"]}@{version}.mgu', f'{spec["id"]}@{version}.tgz', helper_name):
@@ -67,4 +67,3 @@ checks = [hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name
           for p in sorted(out.iterdir()) if p.is_file() and p.name != 'SHA256SUMS.txt']
 (out / 'SHA256SUMS.txt').write_text('\n'.join(checks) + '\n', encoding='utf-8')
 print(json.dumps({'version': version, 'output': str(out), 'files': [p.name for p in sorted(out.iterdir())]}, indent=2))
-

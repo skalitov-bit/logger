@@ -3,7 +3,7 @@ const {profile}=require('./channels'),P=require('./presentation'),{C}=require('.
 const {traceGeometry,minimumSpan}=require('./dashboard');
 const COLORS=['#ff971a','#54dcff','#ed7bff','#e4de56','#b990ee','#ff655c','#98cfc3','#f4acb5','#9aace6','#d2ba92','#70ed71','#ffffff'];
 // Display domains, not targets or operating/safety limits. Shared source units share a scale.
-const DOMAINS={rpm:[0,8000],hPa:[-500,3000],bar:[0,400],C:[0,150],lambda:[0.6,1.4],degree:[-15,45],'%':[-25,100],Nm:[-100,800],'g/s':[0,500],kW:[-100,250]};
+const DOMAINS={RON:[91,98],rpm:[0,8000],hPa:[-500,3000],bar:[0,400],C:[0,150],lambda:[0.6,1.4],degree:[-15,45],'%':[-25,100],Nm:[-100,800],'g/s':[0,500],kW:[-100,250]};
 function color(id){return id===15?'#70ed71':COLORS[id%COLORS.length];}
 function shorten(cv,s,width,size){while(s.length>3&&cv.textWidth(s,size)>width)s=s.slice(0,-2);return s;}
 function chartData(vm){
@@ -55,7 +55,7 @@ function drawLiveChart(cv,vm){
  if(rpm){cv.text('rpm',graph.x+graph.w+18,graph.y-12,18,rpm.color);for(let i=0;i<=4;i++)cv.text(String(Math.round(rpm.bounds[0]+(rpm.bounds[1]-rpm.bounds[0])*i/4)),graph.x+graph.w+18,graph.y+graph.h*(1-i/4)+7,20,rpm.color);}
  let points=0;
  data.lines.forEach(l=>{
-  const t=traceGeometry(l.points,data.now,graph,data.from,minimumSpan(l.c),l.bounds);
+  const t=traceGeometry(l.points,data.now,graph,data.from,minimumSpan(l.c),l.bounds,l.c.traceGapMs);
   t.segments.forEach(seg=>{points+=seg.length;if(seg.length>1)cv.polyline(seg,l.id===15?2.8:2.2,l.color);else cv.circle(seg[0][0],seg[0][1],2.5,l.color);});
  });
  if(!points)cv.text(count?'Waiting for selected channels':'Menu > Choose gauges: select channels',cv.w/2,graph.y+graph.h/2,32,C.muted,{align:'center'});

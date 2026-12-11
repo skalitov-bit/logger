@@ -6,6 +6,7 @@ const {SessionRecorder}=require('./session-recorder');
 const {LiveController}=require('./live-controller');
 const {DisplayModel}=require('./display-model');
 const {installGaugeOrder}=require('./gauge-order');
+const {screenState:fuelQualityScreen}=require('./fuel-quality');
 const {FuelLabels,PRESETS:FUEL_PRESETS}=require('./fuel-labels');
 const {profile}=require('./channels');
 const {ExtendedSignals}=require('./extended-channels');
@@ -134,6 +135,10 @@ mgu.run({async start(ctx){
   await Promise.all(updates);
  }
  async function refreshAdjust(){try{await adj.refresh();}catch(e){adjustNote=P.friendlyError(e.message);adjustUntil=Date.now()+8000;ctx.log.warn(e.message);}}
+ async function renderFuelQuality(){
+  const s=fuelQualityScreen(ctl.fuelQuality,ctl.fresh());
+  await Promise.all([text('QUALITY_RON',s.estimate),text('QUALITY_TIME',s.time),text('QUALITY_COUNTS',s.counts),...s.entries.map((v,i)=>text('QUALITY_ENTRY_'+i,v)),text('QUALITY_TILE',model.selected.includes(65)?'RON gauge selected':'Add estimated RON gauge')]);
+ }
  async function renderFuel(){
   const preset=FUEL_PRESETS.find(p=>p.id===fuelDraft);
   await Promise.all([text('FUEL_SLOT','Fuel for slot '+fuelSlot),text('FUEL_VALUE','Selected: '+(preset?preset.label:'Not set')),
@@ -176,6 +181,10 @@ mgu.run({async start(ctx){
  ctx.ui.onClick('MENU_UNITS',safe(async()=>{model.toggleMixtureUnit();lastPaint=0;await renderMenu();}));
  ctx.ui.onClick('VIEW_UNITS',safe(async()=>{model.toggleMixtureUnit();lastPaint=0;await renderView();}));
  ctx.ui.onClick('MENU_WINDOW',safe(async()=>{model.cycleWindow();await renderMenu();}));
+ ctx.ui.onClick('MENU_QUALITY',open('QUALITY',renderFuelQuality));
+ ctx.ui.onClick('QUALITY_BACK',open('MENU',renderMenu));
+ ctx.ui.onClick('QUALITY_TILE',safe(async()=>{if(!model.selected.includes(65))model.set(model.selected.concat([65]));await renderFuelQuality();}));
+ ctx.loop('QUALITY',1,renderFuelQuality);
  ctx.ui.onClick('MENU_ADJ',safe(()=>openAdjust('ADJUST')));ctx.ui.onClick('MENU_SESSION',open('SESSION',renderSession));ctx.ui.onClick('MENU_CONNECTION',open('CONNECTION',renderConnection));
  for(let i=0;i<P.PRESETS.length;i++)ctx.ui.onClick('PRESET_'+i,safe(async()=>{model.toggleSet(P.PRESETS[i].ids);model.page=0;await renderView();}));
  installGaugeOrder(ctx.ui,model,async()=>{await ctx.ui.open('VIEW');await renderView();},failure);

@@ -64,6 +64,6 @@ function rig(){
  const y=rig();y.state.svk=other;const liveRec=new SessionRecorder(path.join(out,'live')),ext=new ExtendedSignals(null,()=>0);
  const ctl=new LiveController({createTransport:()=>y.d,recorder:liveRec,extendedSource:ext});await ctl.startRecording(10000);
  const deadline=Date.now()+2000;while(!liveRec.rows&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));
- assert(liveRec.rows>0,ctl.state);assert.strictEqual(ctl.latest.length,65);assert.strictEqual(ctl.latest[15].value,3000);await ctl.disconnect('test');assert(liveRec.metadata.complete);
+ assert(liveRec.rows>0,ctl.state);assert.strictEqual(ctl.latest.length,67);assert.strictEqual(ctl.latest[15].value,3000);await ctl.disconnect('test');assert(liveRec.metadata.complete);
  console.log('PASS: SVK parsing, exact/family/passive selection, allowlists, support probes, scaling, timestamps, profile isolation, controls gating, metadata and live recording');
 })().catch(e=>{console.error(e);process.exit(1);});

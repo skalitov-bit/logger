@@ -12,7 +12,7 @@ function boxes(width,height,count){
  return Array.from({length:Math.min(count,8)},(_,i)=>({x:margin+(i%4)*(w+gap),y:margin+Math.floor(i/4)*(h+gap),w,h}));
 }
 // Keep gaps in reception. Never draw a line through missing data or fabricate older history.
-function traceGeometry(points,now,box,start,minSpan,bounds){
+function traceGeometry(points,now,box,start,minSpan,bounds,maxGapMs){
  const from=start===undefined?now-WINDOW_MS:start,span=Math.max(1000,now-from);
  const valid=points.filter(p=>Number.isFinite(p[1]));
  if(!valid.length)return {segments:[],min:null,max:null};
@@ -21,7 +21,7 @@ function traceGeometry(points,now,box,start,minSpan,bounds){
  const segments=[];let current=[],last=null;
  for(const p of points){
   if(!Number.isFinite(p[1])){if(current.length)segments.push(current);current=[];last=null;continue;}
-  if(last!==null&&p[0]-last>2000){if(current.length)segments.push(current);current=[];}
+  if(last!==null&&p[0]-last>(maxGapMs||2000)){if(current.length)segments.push(current);current=[];}
   current.push([box.x+Math.max(0,Math.min(1,(p[0]-from)/span))*box.w,box.y+box.h-(p[1]-lo)/(hi-lo)*box.h]);last=p[0];
  }
  if(current.length)segments.push(current);
@@ -58,7 +58,7 @@ function drawDashboard(cv,vm){
   cv.text(d.unit,x+w-18,y+104,24,C.muted,{align:'right'});
   const graph={x:x+18,y:y+126,w:w-36,h:h-171};
   for(let j=0;j<3;j++)cv.fillRect(graph.x,graph.y+j*graph.h/2,graph.w,1,C.border);
-  const pts=vm.history?vm.history.series(c.index,now):[],t=traceGeometry(pts,now,graph,start,minimumSpan(c));
+  const pts=vm.history?vm.history.series(c.index,now):[],t=traceGeometry(pts,now,graph,start,minimumSpan(c),null,c.traceGapMs);
   const color=fresh?C.accent:C.stale;
   for(const seg of t.segments){if(seg.length>1)cv.polyline(seg,2.2,color);else cv.circle(seg[0][0],seg[0][1],2.5,color);}
   if(t.min===null)cv.text('Waiting for data',x+w/2,graph.y+graph.h/2+8,22,C.muted,{align:'center'});

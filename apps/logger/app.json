@@ -2,7 +2,7 @@
   "id": "sergei_45e_logger",
   "title": "Logger",
   "description": "MGU ID7 logger with automatic DME software/profile detection, GPU gauges, live charts, CSV and QR. Exact MHD profile or DME8FF_R diagnostic fallback; experimental.",
-  "version": "0.13.3",
+  "version": "0.14.0",
   "vendor": "Sergei",
   "loggingId": "O45L",
   "iconGlyph": "gauge",
@@ -117,6 +117,11 @@
           "button",
           "MENU_SESSION",
           "Recording"
+        ],
+        [
+          "button",
+          "MENU_QUALITY",
+          "Fuel quality"
         ],
         [
           "button",
@@ -272,6 +277,11 @@
           "button",
           "GROUP_CLEAR",
           "Clear selection"
+        ],
+        [
+          "button",
+          "GROUP_7",
+          "Fuel quality"
         ],
         [
           "button",
@@ -845,6 +855,81 @@
       "parent": "VIEW",
       "banner": "ORDER_BANNER",
       "header": false
+    },
+    {
+      "name": "QUALITY",
+      "kind": "menu",
+      "title": "Fuel quality",
+      "parent": "MENU",
+      "banner": "QUALITY_BANNER",
+      "header": false,
+      "items": [
+        [
+          "graphic",
+          "QUALITY_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "QUALITY_RON",
+          "Waiting for DME"
+        ],
+        [
+          "text",
+          "QUALITY_TIME",
+          ""
+        ],
+        [
+          "text3",
+          "QUALITY_HELP",
+          "DME adaptation estimate (~91-98 RON), not a fuel measurement. Cannot distinguish 98 from 102."
+        ],
+        [
+          "button",
+          "QUALITY_TILE",
+          "Add estimated RON gauge"
+        ],
+        [
+          "text",
+          "QUALITY_COUNTS",
+          ""
+        ],
+        [
+          "text3",
+          "QUALITY_ORDER",
+          "Last five refuellings / order reported by DME"
+        ],
+        [
+          "text",
+          "QUALITY_ENTRY_0",
+          "Refuelling 1 / --"
+        ],
+        [
+          "text",
+          "QUALITY_ENTRY_1",
+          "Refuelling 2 / --"
+        ],
+        [
+          "text",
+          "QUALITY_ENTRY_2",
+          "Refuelling 3 / --"
+        ],
+        [
+          "text",
+          "QUALITY_ENTRY_3",
+          "Refuelling 4 / --"
+        ],
+        [
+          "text",
+          "QUALITY_ENTRY_4",
+          "Refuelling 5 / --"
+        ],
+        [
+          "button",
+          "QUALITY_BACK",
+          "Back"
+        ]
+      ]
     }
   ],
   "settings": [],

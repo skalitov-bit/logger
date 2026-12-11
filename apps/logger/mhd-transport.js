@@ -2,6 +2,7 @@
 const {profile, dataFromReply, setupSequence} = require('./decoder');
 const {diagnostics,decodeDiagnostic}=require('./extended-channels');
 const Profiles=require('./dme-profiles');
+const {FuelQuality,READS:FUEL_READS}=require('./fuel-quality');
 const {DiagnosticProfile}=require('./diagnostic-profile');
 const IFACE = 'com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu';
 const monotonicMs = () => { const t = process.hrtime(); return t[0]*1000+t[1]/1e6; };
@@ -13,7 +14,7 @@ class MhdTransport {
         this.mhdVerified=false;
         this.extended=[];this.extraCache={};this.extendedStatus={};this.batchRequest=null;
         this.fallbackAt=0;this.fallbackIndex=0;
-        this.selected=null;this.identity=null;this.diagnostic=null;
+        this.selected=null;this.identity=null;this.diagnostic=null;this.fuelQuality=null;
         this.allowed=new Set(['22f190','22f101','22f150']);
     }
     trace(event) { if(this.options.trace)this.options.trace(Object.assign({ms:monotonicMs()},event)); }
@@ -62,7 +63,7 @@ class MhdTransport {
             let done=false,timer;
             const finish=(error,result)=>{
                 if(done)return;done=true;clearTimeout(timer);this.pending=null;
-                const optional=['22f101','22f150'].includes(h)||(this.selected&&this.selected.mode==='did'&&q[0]===0x22)||this.options.extended&&(diagnostics.some(c=>h==='22'+c.did)||h===this.batchRequest);
+                const optional=(this.fuelQuality&&FUEL_READS.some(r=>h==='22'+r.did))||['22f101','22f150'].includes(h)||(this.selected&&this.selected.mode==='did'&&q[0]===0x22)||this.options.extended&&(diagnostics.some(c=>h==='22'+c.did)||h===this.batchRequest);
                 // A complete, correlated refusal of one optional adjustment is not a
                 // broken transport. Timeouts and malformed replies still poison it.
                 const marker=this.selected&&this.selected.controls&&this.selected.controls.marker;
@@ -85,7 +86,7 @@ class MhdTransport {
     }
     async identify() {
         this.identified=false;this.configured=false;this.mhdVerified=false;
-        this.selected=null;this.identity=null;this.diagnostic=null;this.extended=[];this.extraCache={};this.extendedStatus={};this.batchRequest=null;
+        this.selected=null;this.identity=null;this.diagnostic=null;this.fuelQuality=null;this.extended=[];this.extraCache={};this.extendedStatus={};this.batchRequest=null;
         this.allowed=new Set(['22f190','22f101','22f150']);
         const vinReply=await this.request(Buffer.from('22f190','hex'));
         const vinBytes=vinReply.uds.slice(3),vin=vinBytes.toString('utf8');
@@ -106,6 +107,9 @@ class MhdTransport {
             if(this.options.extended)diagnostics.forEach(c=>this.allowed.add('22'+c.did));
             if(this.options.adjustments&&selected.controls)[selected.controls.marker].concat(Object.values(selected.controls.reads),selected.controls.commands).forEach(h=>this.allowed.add(h));
         }else if(selected.mode==='did')selected.reads.forEach(r=>this.allowed.add('22'+r.did));
+        if(this.options.extended&&(selected.mode==='mhd'||selected.sgbd==='DME8FF_R')){
+            this.fuelQuality=new FuelQuality(this,monotonicMs);FUEL_READS.forEach(r=>this.allowed.add('22'+r.did));
+        }
         this.identified=true;
         const swfl=parsed?parsed.swfl:[],swfk=parsed?parsed.swfk:[];
         this.identity={vin,vinSource:'DME UDS 22F190 via MGU InternalTasu',prgid:swfl.length===1?swfl[0].key:null,calid:swfk.length===1?swfk[0].key:null,
@@ -116,6 +120,10 @@ class MhdTransport {
             svk:svk?svk.uds.toString('hex'):null};return this.identity;
     }
     async configure() {
+        await this.configureCore();
+        if(this.fuelQuality)await this.fuelQuality.configure();
+    }
+    async configureCore() {
         if(!this.identified)throw new Error('Identify ROM first');
         if(this.selected.mode!=='mhd'){
             if(this.selected.mode==='did'){this.diagnostic=new DiagnosticProfile(this,this.selected,monotonicMs);await this.diagnostic.configure();this.extendedStatus=this.diagnostic.support;}
@@ -148,6 +156,18 @@ class MhdTransport {
         this.mhdVerified=true;return r.uds.toString('hex');
     }
     async readCycle() {
+        if(!this.configured||!this.selected)throw Error('Configure groups first');
+        if(this.fuelQuality)await this.fuelQuality.poll();
+        const cycle=await this.readCoreCycle();
+        if(this.fuelQuality){
+            const now=cycle.receivedMs===undefined?cycle.f302.receivedMs:cycle.receivedMs;
+            cycle.extra=Object.assign({},cycle.extra,this.fuelQuality.values(now));
+            cycle.fuelQuality=this.fuelQuality.snapshot(now);cycle.fuelQualityReplies=this.fuelQuality.drain();
+            cycle.extendedStatus=Object.assign({},cycle.extendedStatus,this.fuelQuality.support);
+        }
+        return cycle;
+    }
+    async readCoreCycle() {
         if(!this.configured||!this.selected)throw Error('Configure groups first');
         if(this.selected.mode==='did')return this.diagnostic.cycle();
         if(this.selected.mode==='passive'){

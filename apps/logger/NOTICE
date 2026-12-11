@@ -1,4 +1,5 @@
 Diagnostic definitions and SGBD index mappings in profile-dme8ff-r.json are derived from idrive7-apps/apps/live_data/builtin (retrieved 2026-12-10), under the MIT license below.
+Fuel-quality definitions (5776, 57E3, 4035) and RON conversion are derived from apps/live_data/useful.js and apps/live_data/builtin/DME8FF_R.json in the same repository (retrieved 2026-12-11), under the same license.
 
 Logger uses the renderd-native.js transport adapted from:
 https://github.com/cauliflowermossgrape/idrive7-apps/blob/main/kit/runtime/renderd.js

@@ -24,6 +24,7 @@ const definitions=[
  {name:'HV discharge available RAW',unit:'raw',iface:'de.bmw.infotainment.vehicle.Vehicle2',field:'highVoltageStorageInfoToExternal',member:'energyDischargeHighVoltageStoragePresentDynamic',bad:65535},
  {name:'HV discharge maximum RAW',unit:'raw',iface:'de.bmw.infotainment.vehicle.Vehicle2',field:'highVoltageStorageInfoToExternal',member:'energyDischargeHighVoltageStorageMaximalDynamic',bad:65535}
 ].map((c,i)=>Object.assign({index:47+i,maxAgeMs:2000,validation:'definition verified; vehicle untested'},c));
+definitions.push(...require('./fuel-quality').definitions);
 const diagnostics=definitions.filter(c=>c.did);
 function value(c,raw){
  if(c.map&&typeof raw==='string')raw=c.map[raw];
@@ -63,7 +64,7 @@ class ExtendedSignals {
   return definitions.map(c=>{
    const s=cache[c.index],age=s?now-s.receivedMs:null;
    const valid=!!s&&s.value!==null&&Number.isFinite(s.value)&&age>=0&&age<=c.maxAgeMs;
-   return Object.assign({index:c.index,name:c.name,unit:c.unit,receivedMs:null,raw:null},s||{},{value:valid?s.value:null,ageMs:age,status:!s?'unavailable':age>c.maxAgeMs?'stale':valid?'valid':'invalid'});
+   return Object.assign({index:c.index,name:c.name,unit:c.unit,receivedMs:null,raw:null},s||{},{value:valid?s.value:null,ageMs:age,status:!s?'unavailable':age>c.maxAgeMs?'stale':valid?'valid':s.status||'invalid'});
   });
  }
  async stop(){this.epoch++;this.cache={};const subs=this.subs.splice(0);for(const s of subs)await s.shutdown();}

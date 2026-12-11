@@ -10,7 +10,7 @@ class LiveController {
         this.state='Stopped';this.epoch=0;this.running=false;this.latest=null;this.lastReceived=null;
         this.transport=null;this.connecting=null;this.loop=null;this.recordDeadline=null;
         this.count=0;this.recordError='';this.identity=null;this.recordEpoch=0;
-        this.job=null;
+        this.job=null;this.fuelQuality=null;
         this.history=new TraceHistory(channels.channels.length);
         this.minimumCycleMs=options.minimumCycleMs||25;this.timings=[];
     }
@@ -18,7 +18,7 @@ class LiveController {
         if(this.connecting)return this.connecting;
         if(this.running)return this.identity;
         const token=++this.epoch;
-        this.extensionWarning=null;this.identity=null;
+        this.extensionWarning=null;this.identity=null;this.fuelQuality=null;
         const task=(async()=>{
             if(this.transport)await this.transport.close();
             if(token!==this.epoch)throw new Error('Cancelled');
@@ -66,6 +66,7 @@ class LiveController {
                 const receivedMs=cycle.receivedMs===undefined?cycle.f302.receivedMs:cycle.receivedMs;
                 cycle.extraValues=this.options.extendedSource?this.options.extendedSource.snapshot(receivedMs,cycle.extra):[];
                 this.latest=this.latest.concat(cycle.extraValues);
+                this.fuelQuality=cycle.fuelQuality||{estimate:{status:this.extensionWarning?'Optional reads disabled after connection error':d.selected&&d.selected.mode==='passive'?'No compatible DME profile':'unavailable'}};
                 cycle.minimumCycleMs=this.minimumCycleMs;
                 cycle.extensionWarning=this.extensionWarning||null;
                 this.timings.push({at:this.lastReceived,requestMs:cycle.requestMs===undefined?cycle.f300.requestMs:cycle.requestMs});
@@ -78,7 +79,7 @@ class LiveController {
                 await this.sleep(Math.max(1,this.minimumCycleMs-(this.now()-start)));
             }
         }catch(e){
-            if(this.job){this.job.reject(e);this.job=null;}
+            if(this.job){this.job.reject(e);this.job=null;this.fuelQuality=null;}
             if(token===this.epoch){this.running=false;this.state='Error: '+e.message;this.latest=null;this.lastReceived=null;this.stopRecording('transport error: '+e.message);try{await d.close();if(this.options.extendedSource)await this.options.extendedSource.stop();}catch(closeError){this.state+=' / '+closeError.message;}}
         }
     }
@@ -107,8 +108,8 @@ class LiveController {
             this.options.onRecordingSaved(Object.assign({},this.rec.metadata));
     }
     async disconnect(reason){
-        this.epoch++;this.running=false;this.latest=null;this.lastReceived=null;this.state='Stopped';
-        if(this.job){this.job.reject(new Error('Cancelled'));this.job=null;}
+        this.epoch++;this.running=false;this.fuelQuality=null;this.latest=null;this.lastReceived=null;this.state='Stopped';
+        if(this.job){this.job.reject(new Error('Cancelled'));this.job=null;this.fuelQuality=null;}
         this.stopRecording(reason||'disconnected');
         const d=this.transport;this.transport=null;if(d)await d.close();
         if(this.options.extendedSource)await this.options.extendedSource.stop();

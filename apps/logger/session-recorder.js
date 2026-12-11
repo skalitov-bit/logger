@@ -20,13 +20,14 @@ class SessionRecorder {
         this.csv=this.base+'.csv';this.raw=this.base+'.raw.jsonl';this.meta=this.base+'.json';
         const selected=identity.profileId?Profiles.byId(identity.profileId):Profiles.MHD;
         this.loggingProfile=selected.logging;
-        this.metadata={schema:5,identity:JSON.parse(JSON.stringify(identity)),profile:JSON.parse(JSON.stringify(selected.logging||selected)),profileId:selected.id,channels:catalog.channels,channelCount:catalog.channels.length,transport:'MGU InternalTasu + passive SOME/IP',mode:selected.mode,
+        this.metadata={schema:6,identity:JSON.parse(JSON.stringify(identity)),profile:JSON.parse(JSON.stringify(selected.logging||selected)),profileId:selected.id,channels:catalog.channels,channelCount:catalog.channels.length,transport:'MGU InternalTasu + passive SOME/IP',mode:selected.mode,
           startedUtc:new Date().toISOString(),timestampMeaning:'MGU receipt time; not ECU sample time',complete:false};
         this.metadata.source=this.options.source||{type:'live',transport:'MGU InternalTasu'};
         fs.writeFileSync(this.meta,JSON.stringify(this.metadata,null,2),{flag:'wx'});
         this.csvFd=fs.openSync(this.csv,'wx',0o600);
         try{this.rawFd=fs.openSync(this.raw,'wx',0o600);}catch(e){fs.closeSync(this.csvFd);throw e;}
         this.bytes=0;this.rows=0;this.t0=monotonicMs();this.active=true;this.last=null;
+        this.metadata.fuelQualityDefinition={estimate:'98 - 7 * raw / 256 RON (DME adaptation; approximately 91-98; not measured octane)',time:'DME minutes / 60 hours; no local extrapolation',history:'DME 4035 order, mileage raw * 8 km, quality 0 empty / 1 low / 2 medium / 3 high',vehicleValidated:false};
         this.metadata.extendedTiming='Each extension has its own received_ms, age_ms, status; CSV blank means missing/invalid/stale, not zero. RAW has no verified physical scaling.';
         this.counts={};this.samplingModes={};
         fs.writeFileSync(this.meta,JSON.stringify(this.metadata,null,2));
@@ -43,10 +44,11 @@ class SessionRecorder {
           requestMs.toFixed(3)].concat(catalog.channels.map((c,i)=>values[i]&&Number.isFinite(values[i].value)?values[i].value:null)).concat(definitions.reduce((a,c,i)=>{const v=extra[i];return a.concat(v?[v.receivedMs,v.ageMs,v.status]:[null,null,'unavailable']);},[]));
         extra.forEach(v=>{const s=this.counts[v.index]||(this.counts[v.index]={uniqueSamples:0,validRows:0,firstMs:null,lastMs:null});if(v.status==='valid'){s.validRows++;if(s.lastMs!==v.receivedMs){s.uniqueSamples++;if(s.firstMs===null)s.firstMs=v.receivedMs;s.lastMs=v.receivedMs;}}});
         this.samplingModes[cycle.minimumCycleMs||100]=true;
+        if(cycle.fuelQuality)this.metadata.fuelQuality=cycle.fuelQuality;
         if(cycle.extendedStatus)this.metadata.extendedSupport=cycle.extendedStatus;
         if(cycle.extensionWarning)this.metadata.extensionWarning=cycle.extensionWarning;
         const raw=JSON.stringify({row:this.rows,mode:cycle.mode||'mhd',receivedMs,combined:!!cycle.combined,f300Ms:cycle.f300&&cycle.f300.receivedMs,
-          f302Ms:cycle.f302&&cycle.f302.receivedMs,f300:cycle.f300&&cycle.f300.uds.toString('hex'),f302:cycle.f302&&cycle.f302.uds.toString('hex'),combinedUds:cycle.combinedUds,diagnosticReplies:cycle.diagnosticReplies,channelReceipts:values.slice(0,47).map(v=>Number.isFinite(v.receivedMs)?v.receivedMs:null),extra,minimumCycleMs:cycle.minimumCycleMs})+'\n';
+          f302Ms:cycle.f302&&cycle.f302.receivedMs,f300:cycle.f300&&cycle.f300.uds.toString('hex'),f302:cycle.f302&&cycle.f302.uds.toString('hex'),combinedUds:cycle.combinedUds,diagnosticReplies:cycle.diagnosticReplies,fuelQuality:cycle.fuelQuality,fuelQualityReplies:cycle.fuelQualityReplies,channelReceipts:values.slice(0,47).map(v=>Number.isFinite(v.receivedMs)?v.receivedMs:null),extra,minimumCycleMs:cycle.minimumCycleMs})+'\n';
         const csv=row.concat([this.metadata.identity.vin||'']).map(quote).join(',')+'\n';
         if(this.bytes+Buffer.byteLength(this.csvBuffer+this.rawBuffer+csv+raw)>this.limit)throw new Error('Log size limit reached');
         this.csvBuffer+=csv;this.rawBuffer+=raw;this.rows++;this.last=values;
