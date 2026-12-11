@@ -1,15 +1,15 @@
 {
   "schema": 2,
-  "commit": "816b0094346273d6af829310d76fae60b0be6821",
+  "commit": "df6182c2739ea10f1ce1dd75adca108b70d64a7b",
   "components": [
     {
       "id": "sergei_45e_logger",
       "kind": "app",
       "title": "Logger",
       "author": "skalitov-bit",
-      "description": "MGU ID7 Logger: GPU gauges, live charts, CSV and QR, automatic DME profiles, adapted RON estimate and refuelling history. Experimental.",
-      "version": "0.14.0",
-      "highest": "0.14.0",
+      "description": "MGU ID7 Logger: incremental DME diagnostics, GPU gauges, live charts, configurable gauge warnings, CSV and QR. Experimental.",
+      "version": "0.14.1",
+      "highest": "0.14.1",
       "mguHmi": [
         "ID7"
       ],
@@ -22,15 +22,15 @@
       "icon": "sergei_45e_logger.png",
       "iconSha256": "bafab2f18e69025773eb49aaa777e1c6972301ac7b0cf5e518fe794239e1b81d",
       "artifact": {
-        "name": "sergei_45e_logger@0.14.0.tgz",
-        "url": "https://github.com/skalitov-bit/logger/releases/download/v0.14.0/sergei_45e_logger%400.14.0.tgz",
-        "size": 625405,
-        "sha256": "26bd4e22e78bf8589c045c3af02ba63aa61091748fed70031c5aaed387a14505"
+        "name": "sergei_45e_logger@0.14.1.tgz",
+        "url": "https://github.com/skalitov-bit/logger/releases/download/v0.14.1/sergei_45e_logger%400.14.1.tgz",
+        "size": 633716,
+        "sha256": "3bddc56cb4d55b541eb09d0447898595985192bc2f700e5218a2975b7360d79f"
       },
       "texts": {
         "ru": {
           "title": "Logger",
-          "description": "Logger 0.14.0: оценка RON, время после заправки и пять записей истории из DME; плитки, Live chart и запись в лог. Новые функции проверены локально, не на автомобиле."
+          "description": "Logger 0.14.1: исправление медленного опроса DME, подробная диагностика Connection, предупреждения SET и общий фон плиток. Новые функции проверены локально; испытание на автомобиле требуется."
         }
       }
     },
@@ -51,7 +51,7 @@
       "highest": "0.7.0",
       "artifact": {
         "name": "45e-logger-share@0.7.0.tgz",
-        "url": "https://github.com/skalitov-bit/logger/releases/download/v0.14.0/45e-logger-share%400.7.0.tgz",
+        "url": "https://github.com/skalitov-bit/logger/releases/download/v0.14.1/45e-logger-share%400.7.0.tgz",
         "size": 4342,
         "sha256": "b100e9fa0e2f9a240e611664f5fc047f3af9aa98f43d43597643d39acd43a737"
       }
