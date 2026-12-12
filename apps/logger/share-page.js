@@ -9,7 +9,7 @@ function page(logs,prefix,o){
   const link=(suffix,label,cls)=>'<a class="'+cls+'" download href="'+prefix+l.base+suffix+'">'+label+'</a>';
   return '<article><div class="eyebrow">'+(i===0?'ПОСЛЕДНЯЯ ЗАПИСЬ':'ЗАПИСЬ')+'</div><h2>'+esc(stamp)+'</h2><p>'+duration(l.durationMs)+' · '+esc(l.rows)+' строк · '+esc(l.channelCount||47)+' каналов · '+size(csv.size)+'</p>'+
    (!l.complete?'<p class="warning">Запись завершилась с ошибкой. Файл может быть неполным.</p>':'')+
-   link('.csv','Скачать CSV','primary')+'<details><summary>Файлы для диагностики</summary>'+link('.json','Метаданные JSON','secondary')+
+   link('.csv','Скачать CSV','primary')+'<details><summary>Файлы для диагностики</summary>'+(l.files.some(f=>f.suffix==='.samples.csv')?link('.samples.csv','CSV новых измерений','secondary'):'')+link('.json','Метаданные и статистика JSON','secondary')+
    (l.files.some(f=>f.suffix==='.raw.jsonl')?link('.raw.jsonl','Исходные ответы DME','secondary'):'')+'</details></article>';
  }).join('');
  return '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Логи · Logger</title><style>'+ 

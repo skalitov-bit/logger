@@ -4,9 +4,16 @@ const {profile}=require('./channels');
 const {GROUPS}=require('./presentation');
 const DEFAULT=[15,2,5,9,8,13,16,1];
 class DisplayModel {
-    constructor(file){
-        this.file=file;this.selected=DEFAULT.slice();this.page=0;this.pickerPage=0;this.group=0;this.mode='tiles';this.windowMs=60000;this.mixtureUnit='lambda';
+    constructor(file,defaults){
+        this.baseFile=file;this.file=file;this.selected=(defaults||DEFAULT).slice();this.page=0;this.pickerPage=0;this.group=0;this.mode='tiles';this.windowMs=60000;this.mixtureUnit='lambda';
         try{const v=JSON.parse(fs.readFileSync(file,'utf8'));if(v.schema===1&&Array.isArray(v.selected)){this.selected=this.clean(v.selected);this.mixtureUnit=v.mixtureUnit==='afr'?'afr':'lambda';this.mode=v.mode==='chart'?'chart':'tiles';if([30000,60000,180000,300000].includes(v.windowMs))this.windowMs=v.windowMs;}}catch(e){}
+    }
+    useProfile(key,defaults){
+        const file=this.baseFile.replace(/\.json$/,'.'+key.replace(/[^a-zA-Z0-9_-]/g,'_')+'.json');
+        if(file===this.file)return;
+        const saved=new DisplayModel(fs.existsSync(file)?file:this.baseFile,defaults);
+        this.file=file;this.selected=saved.selected;this.mode=saved.mode;this.mixtureUnit=saved.mixtureUnit;
+        this.windowMs=saved.windowMs;this.page=0;this.pickerPage=0;
     }
     clean(ids){return ids.filter((id,i)=>Number.isInteger(id)&&id>=0&&id<profile.channels.length&&ids.indexOf(id)===i);}
     set(ids){
@@ -28,16 +35,17 @@ class DisplayModel {
     }
     // Chart is another view of the current tile page, not a separate selection.
     pageSize(){return 8;}
-    pages(){return Math.max(1,Math.ceil(this.selected.length/this.pageSize()));}
+    pages(){return Math.max(1,Math.ceil(this.listed(this.selected).length/this.pageSize()));}
     setMode(mode){this.mode=mode==='chart'?'chart':'tiles';this.set(this.selected);}
     toggleMixtureUnit(){const previous=this.mixtureUnit;this.mixtureUnit=previous==='afr'?'lambda':'afr';try{this.set(this.selected);}catch(e){this.mixtureUnit=previous;throw e;}}
     cycleWindow(){const windows=[30000,60000,180000,300000];this.windowMs=windows[(windows.indexOf(this.windowMs)+1)%windows.length];this.set(this.selected);}
     move(delta){this.page=(this.page+delta+this.pages())%this.pages();}
     setGroup(index){if(!Number.isInteger(index)||!GROUPS[index])throw new Error('Unknown group');this.group=index;this.pickerPage=0;}
-    pickerPages(){return Math.ceil(GROUPS[this.group].ids.length/4);}
+    listed(ids){return this.filter?ids.filter(this.filter):ids;}
+    pickerPages(){return Math.max(1,Math.ceil(this.listed(GROUPS[this.group].ids).length/4));}
     pickerMove(delta){const n=this.pickerPages();this.pickerPage=(this.pickerPage+delta+n)%n;}
-    visible(){const size=this.pageSize();return this.selected.slice(this.page*size,this.page*size+size);}
-    picker(){return GROUPS[this.group].ids.slice(this.pickerPage*4,this.pickerPage*4+4).map(id=>profile.channels[id]);}
+    visible(){const size=this.pageSize();this.page=Math.min(this.page,this.pages()-1);return this.listed(this.selected).slice(this.page*size,this.page*size+size);}
+    picker(){this.pickerPage=Math.min(this.pickerPage,this.pickerPages()-1);return this.listed(GROUPS[this.group].ids).slice(this.pickerPage*4,this.pickerPage*4+4).map(id=>profile.channels[id]);}
 }
 function label(c){return c.name.replace(/\s*\([^)]*\)$/,'');}
 function format(c,v){

@@ -43,8 +43,8 @@ function drawDashboard(cv,vm){
  cornerFacets(cv,cv.w-24,0,cv.w*.56/140);
  const ids=vm.ids,bs=boxes(cv.w,cv.h,ids.length),now=vm.now||0,start=vm.history?vm.history.start(now):now;
  if(!ids.length){
-  cv.text('Choose what you want to see',cv.w/2,240,44,C.text,{align:'center',font:'bold'});
-  cv.text('Menu > Choose gauges: select a preset or individual channels',cv.w/2,295,30,C.muted,{align:'center'});
+  cv.text(vm.hasSelection?'No selected channels available':'Choose what you want to see',cv.w/2,240,44,C.text,{align:'center',font:'bold'});
+  cv.text(vm.hasSelection?'Menu > Connection > Diagnostics / QR':'Menu > Choose gauges: select a preset or individual channels',cv.w/2,295,30,C.muted,{align:'center'});
  }
  for(let i=0;i<ids.length&&i<8;i++){
   const c=profile.channels[ids[i]],b=bs[i],x=b.x,y=b.y,w=b.w,h=b.h;
@@ -67,8 +67,10 @@ function drawDashboard(cv,vm){
   for(const seg of t.segments){if(seg.length>1)cv.polyline(seg,2.2,color);else cv.circle(seg[0][0],seg[0][1],2.5,color);}
   if(t.min===null)cv.text('Waiting for data',x+w/2,graph.y+graph.h/2+8,22,C.muted,{align:'center'});
   const low=t.min===null?'--':P.value(c,t.min,vm.mixtureUnit).number,high=t.max===null?'--':P.value(c,t.max,vm.mixtureUnit).number;
-  fit(cv,d.ageLabel||'min '+low,x+18,y+h-15,21,C.muted,w/2-26);
-  fit(cv,'max '+high,x+w/2+8,y+h-15,21,C.muted,w/2-26);
+  const rate=vm.rateLabel?vm.rateLabel(c.index):'',space=rate?cv.textWidth(rate,18)+16:0;
+  fit(cv,d.ageLabel||'min '+low,x+18,y+h-15,21,C.muted,(w-space)/2-26);
+  if(rate)cv.text(rate,x+w/2,y+h-15,18,C.accent,{align:'center'});
+  fit(cv,'max '+high,x+(w+space)/2+8,y+h-15,21,C.muted,(w-space)/2-26);
  }
  cv.fillRect(0,cv.h-36,cv.w,36,C.bg);
  const state=vm.connection,accent=state.tone==='live'?C.accent:state.tone==='error'?C.red:C.orange;

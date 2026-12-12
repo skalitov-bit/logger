@@ -37,6 +37,7 @@ function listLogs(rec){
    // A crash leaves stoppedUtc absent: never present an unfinished log as a saved one.
    if(!m.stoppedUtc||!Number.isFinite(m.rows)||m.rows<1)return out;
    const files=[{suffix:'.csv',size:csv.size},{suffix:'.json',size:meta.size}];
+   const samples=regular(full+'.samples.csv');if(samples)files.push({suffix:'.samples.csv',size:samples.size});
    const raw=regular(full+'.raw.jsonl');if(raw)files.push({suffix:'.raw.jsonl',size:raw.size});
    out.push({base,startedUtc:m.startedUtc,durationMs:m.durationMs,rows:m.rows,channelCount:m.channelCount||47,complete:m.complete===true,files});
   }catch(e){/* Retain an unreadable recording on disk, but don't publish it. */}
@@ -50,12 +51,12 @@ class LogShare {
   this.url=null;this.status='closed';this.until=0;this.downloads=0;this.lastFile='';this.busy=false;this.error='';
  }
  logs(){return listLogs(this.rec);}
- view(){let count=0;try{count=this.logs().length;}catch(e){this.error=e.message;}
-  return {url:this.url,status:this.status,count,remaining:Math.max(0,this.until-Date.now()),downloads:this.downloads,lastFile:this.lastFile,networkMode:this.networkMode,iface:this.iface,error:this.error,demo:!!this.o.demo};}
- async start(){
-  this.close();const epoch=this.epoch;this.busy=true;this.status='starting';this.error='';this.downloads=0;this.lastFile='';
+ view(){let count=0;try{if(!this.diagnosticMode)count=this.logs().length;}catch(e){this.error=e.message;}
+  return {diagnostic:this.diagnosticMode,url:this.url,status:this.status,count,remaining:Math.max(0,this.until-Date.now()),downloads:this.downloads,lastFile:this.lastFile,networkMode:this.networkMode,iface:this.iface,error:this.error,demo:!!this.o.demo};}
+ async start(report){
+  this.close();this.diagnosticMode=!!report;this.snapshot=report?JSON.stringify(report,null,2):null;const epoch=this.epoch;this.busy=true;this.status='starting';this.error='';this.downloads=0;this.lastFile='';
   try{
-   if(!this.logs().length){this.status='empty';return;}
+   if(!this.diagnosticMode&&!this.logs().length){this.status='empty';return;}
    const selected=this.o.address?null:this.getNetwork();this.networkMode=selected&&selected.mode;this.iface=selected&&selected.iface;
    const address=selected?selected.address:this.getAddress();if(!address){this.status='wifi';return;}
    const lease=await this.openFirewall();
@@ -80,7 +81,7 @@ class LogShare {
  }
  fail(reason){this.close();this.status='error';this.error=reason;}
  close(){
-  this.epoch++;clearInterval(this.timer);this.timer=null;this.url=null;this.until=0;this.token=null;this.status='closed';this.busy=false;
+  this.snapshot=null;this.epoch++;clearInterval(this.timer);this.timer=null;this.url=null;this.until=0;this.token=null;this.status='closed';this.busy=false;
   const lease=this.lease;this.lease=null;if(lease)lease.destroy();
   if(this.server){try{this.server.close();}catch(e){}this.server=null;}
   this.sockets.forEach(s=>s.destroy());this.sockets.clear();
@@ -95,6 +96,15 @@ class LogShare {
   const prefix='/'+this.token+'/';if(!req.url.startsWith(prefix)||req.url.length>256)return send(404,'Not found');
   const name=req.url.slice(prefix.length);
   try{
+   if(this.diagnosticMode){
+    const filename='Logger-diagnostics.json';
+    if(!name)return send(200,require('./diagnostic-page').page(prefix,JSON.parse(this.snapshot)),'text/html; charset=utf-8');
+    if(name!==filename)return send(404,'File unavailable');
+    headers['Content-Disposition']='attachment; filename="'+filename+'"';
+    headers['Content-Length']=Buffer.byteLength(this.snapshot);
+    if(req.method==='GET')res.on('finish',()=>{this.downloads++;this.lastFile=filename;});
+    return send(200,this.snapshot,'application/json; charset=utf-8');
+   }
    const logs=this.logs();
    if(!name)return send(200,page(logs,prefix,{demo:this.o.demo,active:this.rec.active,until:this.until}),'text/html; charset=utf-8');
    const log=logs.find(l=>l.files.some(f=>l.base+f.suffix===name));

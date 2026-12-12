@@ -125,7 +125,7 @@ class GpuInterface {
    cv.text(s.title,x+40,y+60,30,C.orange,{font:'bold'});
    cv.text(this.states.SAVED_QUESTION.text,x+40,y+124,44,C.text,{font:'bold'});
    cv.text(this.states.SAVED_SUMMARY.text,x+40,y+176,28,C.muted);
-   const bs=items(s).filter(i=>i[0]==='button'),gap=20,bw=(w-80-gap)/2;
+   const bs=items(s).filter(i=>i[0]==='button'),gap=20,bw=(w-80-gap*(bs.length-1))/bs.length;
    bs.forEach((b,i)=>{const v=this.states[b[1]],t={id:b[1],label:v.text,x:x+40+i*(bw+gap),y:y+h-112,w:bw,h:72,enabled:v.enabled};this.targets.push(t);this.button(cv,t);});
    this.layout=this.targets.slice();return;
   }

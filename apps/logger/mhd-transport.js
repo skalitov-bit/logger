@@ -62,13 +62,15 @@ class MhdTransport {
         return new Promise((resolve,reject)=>{
             let done=false,timer;
             const finish=(error,result)=>{
-                if(done)return;done=true;clearTimeout(timer);this.pending=null;
+                if(done)return;done=true;clearTimeout(timer);
+                const elapsed=monotonicMs()-this.pending.started;this.pending=null;
+                if(this.options.onRequest)this.options.onRequest(q[0]===0x22?h:h.slice(0,2),elapsed,error);
                 const optional=(this.fuelQuality&&FUEL_READS.some(r=>h==='22'+r.did))||['22f101','22f150'].includes(h)||(this.selected&&this.selected.mode==='did'&&q[0]===0x22)||this.options.extended&&(diagnostics.some(c=>h==='22'+c.did)||h===this.batchRequest);
                 // A complete, correlated refusal of one optional adjustment is not a
                 // broken transport. Timeouts and malformed replies still poison it.
                 const marker=this.selected&&this.selected.controls&&this.selected.controls.marker;
                 const adjustment=this.options.adjustments&&((q[0]===0x23&&h!==marker)||q[0]===0x2f);
-                const refused=error&&((optional&&[0x11,0x12,0x21,0x22,0x31,0x33,0x7e,0x7f].includes(error.nrc))||
+                const refused=error&&((this.selected&&this.selected.mode==='did'&&q[0]===0x22&&q.length>3&&error.nrc===0x13)||(optional&&[0x11,0x12,0x21,0x22,0x31,0x33,0x7e,0x7f].includes(error.nrc))||
                     (adjustment&&[0x11,0x12,0x21,0x22,0x31,0x33,0x7e,0x7f].includes(error.nrc)));
                 if(error){
                     error.udsRequest=h;
@@ -78,12 +80,13 @@ class MhdTransport {
                 }else resolve(result);
             };
             this.pending={request:q,started:monotonicMs(),finish};
+            if(this.options.onPending)this.options.onPending(q[0]===0x22?h:h.slice(0,2),this.pending.started);
             timer=setTimeout(()=>finish(new Error('UDS timeout; reconnect required')),this.timeoutMs);
             this.trace({event:'request',uds:h});
-            this.signals.call(this.p,'sendTasuRequest',{
+            Promise.resolve().then(()=>{if(done)return;return this.signals.call(this.p,'sendTasuRequest',{
                 sourceAddress:0xf2,targetAddress:0x12,serviceID:q[0],subroutineID:0,
                 udsDataLength:q.length-1,udsData:q.slice(1),deadlockTime:0
-            },this.timeoutMs).then(r=>{
+            },this.timeoutMs);}).then(r=>{
                 const verdict=r&&r.TasuErrorEnum;
                 if(verdict!==undefined&&!['NO_ERROR','REQUEST_PENDING','0','1'].includes(String(verdict)))finish(new Error('TASU '+verdict));
             },e=>finish(e));
@@ -185,6 +188,7 @@ class MhdTransport {
             let r;
             try{r=await this.request(Buffer.from(batch||'22f300f302','hex'));}
             catch(e){
+                if(batch&&this.poisoned)e.optionalProbeFailure=true;
                 if(!batch||this.poisoned)throw e;
                 this.batchRequest=null;this.extendedStatus.batch='single-DID fallback: '+e.message;
                 r=await this.request(Buffer.from('22f300f302','hex'));
@@ -207,7 +211,7 @@ class MhdTransport {
             if(!this.batchRequest&&this.extended.length&&monotonicMs()>=this.fallbackAt){
                 const c=this.extended[this.fallbackIndex++%this.extended.length];
                 try{const x=await this.request(Buffer.from('22'+c.did,'hex'));this.extraCache[c.index]=decodeDiagnostic(c,x.uds,x.receivedMs);}
-                catch(e){if(this.poisoned)throw e;delete this.extraCache[c.index];this.extendedStatus[c.did]=e.message;}
+                catch(e){if(this.poisoned){e.optionalProbeFailure=true;throw e;}delete this.extraCache[c.index];this.extendedStatus[c.did]=e.message;}
                 this.fallbackAt=monotonicMs()+500;
             }
             return {f300:first,f302:second,combined:true,extra:extraSnapshot,extendedStatus:this.extendedStatus,combinedUds:r.uds.toString('hex')};

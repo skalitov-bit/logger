@@ -46,8 +46,10 @@ function gaugeValue(c,s,now,live,mixtureUnit){
  return Object.assign(value(c,fresh?s.value:previous?s.lastValue:NaN,mixtureUnit),{fresh,ageLabel:previous?'Last '+(age/1000).toFixed(1)+' s ago':''});
 }
 function connection(ctl){
+ if(ctl.retryAt)return {text:'Retry in '+Math.max(0,Math.ceil((ctl.retryAt-ctl.now())/1000))+' s',detail:ctl.state,tone:'error'};
  if(ctl.connecting)return {text:'Connecting',detail:'Reading engine data',tone:'pending'};
  if(ctl.running&&ctl.identity&&ctl.identity.profileMode==='passive')return {text:'MGU signals only',detail:'No matching DME profile / engine channels unavailable',tone:'pending'};
+ if(ctl.running&&ctl.transport&&ctl.transport.diagnostic&&!ctl.transport.diagnostic.active.length)return {text:'No supported engine channels',detail:'DME identified / open Diagnostics to check refused DIDs',tone:'pending'};
  if(ctl.running&&ctl.identity&&ctl.identity.profileMode==='did')return {text:ctl.fresh()?(ctl.diagnosticScanMs>2000?'Live / slow scan':'Live / '+ctl.identity.sgbd):'Waiting for diagnostic data',detail:'Family diagnostic profile / each channel has its own sample time',tone:'pending'};
  if(ctl.fresh())return {text:'Live',detail:'Engine data connected',tone:'live'};
  if(ctl.running)return {text:'Waiting for data',detail:'Values hidden until a fresh response arrives',tone:'pending'};

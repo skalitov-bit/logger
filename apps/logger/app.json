@@ -2,7 +2,7 @@
   "id": "sergei_45e_logger",
   "title": "Logger",
   "description": "MGU ID7 logger with automatic DME software/profile detection, GPU gauges, live charts, CSV and QR. Exact MHD profile or DME8FF_R diagnostic fallback; experimental.",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "vendor": "Sergei",
   "loggingId": "O45L",
   "iconGlyph": "gauge",
@@ -122,6 +122,11 @@
         ],
         [
           "button",
+          "MENU_LOGGING",
+          "Choose logging channels"
+        ],
+        [
+          "button",
           "MENU_ADJ",
           "MHD controls"
         ],
@@ -164,6 +169,16 @@
           "text",
           "VIEW_STATUS",
           ""
+        ],
+        [
+          "button",
+          "VIEW_FILTER",
+          "Show all channels"
+        ],
+        [
+          "button",
+          "VIEW_SEARCH",
+          "Find gauge"
         ],
         [
           "text",
@@ -252,6 +267,11 @@
         ],
         [
           "button",
+          "GROUP_FILTER",
+          "Show all channels"
+        ],
+        [
+          "button",
           "GROUP_0",
           "Engine & airflow"
         ],
@@ -288,7 +308,7 @@
         [
           "button",
           "GROUP_ALL",
-          "Select all 65"
+          "Select listed channels"
         ],
         [
           "button",
@@ -672,6 +692,16 @@
           "No recordings yet"
         ],
         [
+          "button",
+          "SESSION_CHANNELS",
+          "Choose logging channels"
+        ],
+        [
+          "button",
+          "SESSION_STATS",
+          "Last recording statistics"
+        ],
+        [
           "twocol",
           "SESSION_TIME",
           "Duration"
@@ -733,6 +763,11 @@
         ],
         [
           "button",
+          "CONNECTION_REPORT",
+          "Diagnostics / QR"
+        ],
+        [
+          "button",
           "CONNECTION_RATE",
           "Polling: fast (25 ms minimum)"
         ],
@@ -778,6 +813,11 @@
           "button",
           "SAVED_SEND",
           "Send to phone"
+        ],
+        [
+          "button",
+          "SAVED_STATS",
+          "Statistics"
         ],
         [
           "button",
@@ -1110,6 +1150,226 @@
           "button",
           "ALERT_BACK",
           "Cancel"
+        ]
+      ]
+    },
+    {
+      "name": "LOGGING",
+      "kind": "menu",
+      "title": "Choose logging channels",
+      "parent": "MENU",
+      "banner": "LOG_BANNER",
+      "header": false,
+      "items": [
+        [
+          "graphic",
+          "LOG_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "LOG_STATUS",
+          ""
+        ],
+        [
+          "checkbox",
+          "LOG_0",
+          "Channel"
+        ],
+        [
+          "checkbox",
+          "LOG_1",
+          "Channel"
+        ],
+        [
+          "checkbox",
+          "LOG_2",
+          "Channel"
+        ],
+        [
+          "checkbox",
+          "LOG_3",
+          "Channel"
+        ],
+        [
+          "button",
+          "LOG_PREV",
+          "Previous"
+        ],
+        [
+          "button",
+          "LOG_NEXT",
+          "Next"
+        ],
+        [
+          "button",
+          "LOG_FILTER",
+          "Show all channels"
+        ],
+        [
+          "button",
+          "LOG_SEARCH",
+          "Find channel"
+        ],
+        [
+          "button",
+          "LOG_VISIBLE",
+          "Copy gauge selection"
+        ],
+        [
+          "button",
+          "LOG_ALL",
+          "Select listed"
+        ],
+        [
+          "button",
+          "LOG_RESET",
+          "Reset to all channels"
+        ],
+        [
+          "button",
+          "LOG_DONE",
+          "Done"
+        ]
+      ]
+    },
+    {
+      "name": "STATS",
+      "kind": "menu",
+      "title": "Recording statistics",
+      "parent": "SESSION",
+      "banner": "STATS_BANNER",
+      "header": false,
+      "items": [
+        [
+          "graphic",
+          "STATS_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "STATS_STATUS",
+          ""
+        ],
+        [
+          "text3",
+          "STATS_0",
+          ""
+        ],
+        [
+          "text3",
+          "STATS_1",
+          ""
+        ],
+        [
+          "text3",
+          "STATS_2",
+          ""
+        ],
+        [
+          "text3",
+          "STATS_3",
+          ""
+        ],
+        [
+          "button",
+          "STATS_PREV",
+          "Previous"
+        ],
+        [
+          "button",
+          "STATS_NEXT",
+          "Next"
+        ],
+        [
+          "button",
+          "STATS_DONE",
+          "Back"
+        ]
+      ]
+    },
+    {
+      "name": "SEARCH",
+      "kind": "menu",
+      "title": "Find channel",
+      "parent": "VIEW",
+      "banner": "SEARCH_BANNER",
+      "header": false,
+      "items": [
+        [
+          "graphic",
+          "SEARCH_BANNER",
+          ""
+        ],
+        [
+          "text",
+          "SEARCH_STATUS",
+          ""
+        ],
+        [
+          "checkbox",
+          "FOUND_0",
+          "Channel"
+        ],
+        [
+          "checkbox",
+          "FOUND_1",
+          "Channel"
+        ],
+        [
+          "button",
+          "KEY_2",
+          "2   ABC"
+        ],
+        [
+          "button",
+          "KEY_3",
+          "3   DEF"
+        ],
+        [
+          "button",
+          "KEY_4",
+          "4   GHI"
+        ],
+        [
+          "button",
+          "KEY_5",
+          "5   JKL"
+        ],
+        [
+          "button",
+          "KEY_6",
+          "6   MNO"
+        ],
+        [
+          "button",
+          "KEY_7",
+          "7   PQRS"
+        ],
+        [
+          "button",
+          "KEY_8",
+          "8   TUV"
+        ],
+        [
+          "button",
+          "KEY_9",
+          "9   WXYZ"
+        ],
+        [
+          "button",
+          "SEARCH_DEL",
+          "Delete digit"
+        ],
+        [
+          "button",
+          "SEARCH_NEXT",
+          "More results"
+        ],
+        [
+          "button",
+          "SEARCH_DONE",
+          "Done"
         ]
       ]
     }

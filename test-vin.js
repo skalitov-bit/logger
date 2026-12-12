@@ -27,7 +27,7 @@ function rig(vin){
   const rec=new SessionRecorder(path.join(dir,String(i)));rec.start(identity);identity.vin='CHANGED_AFTER_START';
   rec.add({f300:{uds:Buffer.from('62f300','hex'),receivedMs:10,requestMs:1},f302:{uds:Buffer.from('62f302','hex'),receivedMs:10,requestMs:1}},profile.channels.map(c=>({index:c.index,value:0})));
   rec.stop('test');const meta=JSON.parse(fs.readFileSync(rec.meta,'utf8')),rows=fs.readFileSync(rec.csv,'utf8').trim().split('\n');
-  assert.strictEqual(meta.schema,5);assert.strictEqual(meta.identity.vin,ids[i]);assert(rows[0].endsWith(',"VIN"'));assert(rows[1].endsWith(',"'+ids[i]+'"'));assert.strictEqual(rows[1].split(',').length,124);
+  assert.strictEqual(meta.schema,6);assert.strictEqual(meta.identity.vin,ids[i]);assert(rows[0].endsWith(',"VIN"'));assert(rows[1].endsWith(',"'+ids[i]+'"'));assert.strictEqual(rows[1].split(',').length,132);
   x.state.rom=false;const unknown=await x.d.identify();assert.strictEqual(x.d.identified,true);assert.strictEqual(unknown.profileMatched,false);assert.strictEqual(unknown.prgid,null);assert.strictEqual(unknown.calid,null);assert.strictEqual(unknown.profilePrgid,null);assert.strictEqual(unknown.svk,'62f1010000');
   assert(unknown.compatibilityWarning.includes('No DME profile'));await x.d.configure();assert.strictEqual(x.d.configured,true);
   assert(P.connection({running:true,identity:unknown,fresh:()=>true}).text.includes('MGU signals only'));
